@@ -2974,6 +2974,8 @@ export interface components {
             roomCode?: string;
             /** Format: uuid */
             tenancyId?: string;
+            /** @description Họ tên người thuê; null khi hợp đồng chưa có người thuê */
+            tenantName?: string | null;
             electricity?: components["schemas"]["MeterReadingResponse"] | null;
             water?: components["schemas"]["MeterReadingResponse"] | null;
         };
@@ -3001,6 +3003,8 @@ export interface components {
             tenancyId?: string;
             roomCode?: string;
             propertyName?: string;
+            /** @description Họ tên người thuê; null khi hợp đồng chưa có người thuê */
+            tenantName?: string | null;
             period?: components["schemas"]["Period"];
             status?: components["schemas"]["InvoiceStatus"];
             total?: components["schemas"]["Money"];
@@ -3029,6 +3033,8 @@ export interface components {
             tenancyId?: string;
             roomCode?: string;
             propertyName?: string;
+            /** @description Họ tên người thuê; null khi hợp đồng chưa có người thuê */
+            tenantName?: string | null;
             period?: components["schemas"]["Period"];
             status?: components["schemas"]["InvoiceStatus"];
             roomRent?: components["schemas"]["Money"];

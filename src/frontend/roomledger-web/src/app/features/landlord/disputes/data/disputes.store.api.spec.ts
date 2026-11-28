@@ -13,7 +13,7 @@ const dispute = (disputeId: string, readingId: string, extra: Record<string, unk
   disputeId, invoiceId: 'i1', readingId, reason: 'Nước ghi 67, đồng hồ chỉ 65', status: 'OPEN', resolution: null, response: null, createdAt: '2026-11-20T01:00:00Z', resolvedAt: null, ...extra,
 });
 const invoice = (disputes: unknown[], total = 3_209_000 + 36_000, status = 'DISPUTED') => ({
-  invoiceId: 'i1', roomCode: 'P.204', propertyName: 'Nhà trọ Hoa', period: '2026-10', status, total, sentAt: '2026-11-02T01:00:00Z', paidAt: null,
+  invoiceId: 'i1', roomCode: 'P.204', propertyName: 'Nhà trọ Hoa', tenantName: 'Trần Minh Anh', period: '2026-10', status, total, sentAt: '2026-11-02T01:00:00Z', paidAt: null,
   roomRent: 2_500_000, electricity: line('e1', 100, 150, 3500, 'https://photo/e1'), water: line('w1', 61, 67, 18000, 'https://photo/w1'), serviceFee: 0, disputes,
 });
 
@@ -34,7 +34,7 @@ describe('LandlordDisputesStore with the API', () => {
     http = TestBed.inject(HttpTestingController);
     http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [{ propertyId: 'p1' }] }));
     http.expectOne(`${BASE}/properties/p1/rooms?limit=100`).flush(ok({ items: [{ roomId: 'r1', code: 'P.204', status: 'OCCUPIED', tenantName: 'Trần Minh Anh' }] }));
-    const summary = { invoiceId: 'i1', roomCode: 'P.204', period: '2026-10', status: 'DISPUTED', total: 1 };
+    const summary = { invoiceId: 'i1', roomCode: 'P.204', tenantName: 'Trần Minh Anh', period: '2026-10', status: 'DISPUTED', total: 1 };
     list({ period: '2026-10' }).flush(ok({ items: [summary] }));
     list({ status: 'SENT' }).flush(ok({ items: [] }));
     list({ status: 'DISPUTED' }).flush(ok({ items: [summary] }));
