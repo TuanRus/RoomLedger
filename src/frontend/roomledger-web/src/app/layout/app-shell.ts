@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
+import { AuthService } from '../core/auth/auth.service';
 import { Viewport } from '../core/layout/viewport';
 import { landlordBadges, landlordIdentity } from './landlord-shell';
 import { tenantBadges, tenantIdentity } from './tenant-shell';
@@ -49,6 +50,9 @@ export interface ShellConfig {
             }
           </nav>
           <div class="who"><span class="av" [class.tenant]="c.role === 'tenant'">{{ identity().person.initials }}</span><div>{{ identity().person.name }}<br><span class="muted">{{ identity().person.role }}</span></div></div>
+          @if (auth.enabled) {
+            <button type="button" class="btn ghost sm signout" (click)="auth.signOut()"><app-icon name="i-logout" size="sm" />Đăng xuất</button>
+          }
         </aside>
         <main class="main"><router-outlet /></main>
       </div>
@@ -88,6 +92,9 @@ export interface ShellConfig {
             }
           </nav>
           <p class="small muted who-line">{{ identity().person.name }} · {{ identity().place.title }}</p>
+          @if (auth.enabled) {
+            <button type="button" class="btn ghost block signout" (click)="auth.signOut()"><app-icon name="i-logout" />Đăng xuất</button>
+          }
         </dialog>
       }
     }
@@ -120,10 +127,13 @@ export interface ShellConfig {
     .more-sheet .lbl { flex: 1; }
     .more-sheet nav a > svg.i:last-child { color: var(--ink-3); }
     .more-sheet .who-line { margin: 14px 4px 0; }
+    .signout { margin-top: 12px; }
   `,
 })
 export class AppShell {
   protected readonly viewport = inject(Viewport);
+  /** Cognito builds show a sign-out button; sample data and LocalDev have their own way out. */
+  protected readonly auth = inject(AuthService);
   protected readonly config = toSignal(inject(ActivatedRoute).data.pipe(map((d) => d['shell'] as ShellConfig)), {
     requireSync: true,
   });
