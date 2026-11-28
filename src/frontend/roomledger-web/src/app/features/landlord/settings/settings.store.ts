@@ -40,9 +40,8 @@ const SAMPLE_SETTINGS: PricingSettings = {
 export const BANKS = ['Ngân hàng mẫu', 'Vietcombank', 'VietinBank', 'BIDV', 'Agribank', 'Techcombank', 'MB Bank', 'ACB', 'VPBank', 'Sacombank', 'TPBank'];
 
 /** What the API has no field for: shown as "Chưa có dữ liệu" and never saved. The form needs a value, these are never displayed. */
-const NO_DATA: Pick<PricingSettings, 'readingStartDay' | 'dueDay' | 'remindReading'> = {
+const NO_DATA: Pick<PricingSettings, 'readingStartDay' | 'remindReading'> = {
   readingStartDay: 1,
-  dueDay: 10,
   remindReading: false,
 };
 
@@ -62,6 +61,7 @@ export function settingsFromApi(property: PropertyResponse | null, rooms: RoomRe
     electricityRate: property?.electricityRate ?? 0,
     waterRate: property?.waterRate ?? 0,
     serviceFee: property?.serviceFee ?? 0,
+    dueDay: property?.paymentDueDay ?? 10,
     rents: rooms
       .map((r) => ({ roomId: r.roomId ?? '', roomCode: r.code ?? '', areaM2: null, monthlyRent: r.monthlyRent ?? 0, since: null }))
       .sort((a, b) => a.roomCode.localeCompare(b.roomCode, 'vi', { numeric: true })),
@@ -72,7 +72,7 @@ export function settingsFromApi(property: PropertyResponse | null, rooms: RoomRe
  * LL-06 settings for one property. Sample data by default. With environment.dataSource 'api' only what the API has
  * is real: the prices (PATCH /properties/{id}), each room's rent (PATCH /rooms/{id} with its version) and the bank
  * transfer details (GET/PUT /properties/{id}/payment-info) with the QR image (POST /uploads PROPERTY_QR, PUT, :confirm, DELETE).
- * Reading days, due day and the reminder have no endpoint.
+ * The payment due day is real too (`paymentDueDay` in the same PATCH). Reading days and the reminder have no endpoint.
  */
 @Service()
 export class SettingsStore {
@@ -172,7 +172,7 @@ export class SettingsStore {
   }
 
   /**
-   * API: saves what changed, in this order: prices and service fee (PATCH /properties/{id}), bank details (PUT payment-info;
+   * API: saves what changed, in this order: prices, service fee and payment due day (PATCH /properties/{id}), bank details (PUT payment-info;
    * DELETE payment-info when all three fields were emptied and details existed), room rents. Stops at the first failure and shows its message. After the prices are saved
    * the property store reloads, so every screen reads the new prices.
    */
@@ -184,6 +184,7 @@ export class SettingsStore {
     const before = this.settings();
     const ratesChanged =
       next.electricityRate !== before.electricityRate || next.waterRate !== before.waterRate || next.serviceFee !== before.serviceFee;
+    const dueDayChanged = next.dueDay !== before.dueDay;
     const bank = next.payment;
     const hasBank = bank.bankName.trim() !== '' || bank.accountNumber.trim() !== '' || bank.accountHolder.trim() !== '';
     const bankChanged =
@@ -193,9 +194,10 @@ export class SettingsStore {
         bank.accountHolder.trim() !== before.payment.accountHolder ||
         bank.transferNoteTemplate.trim() !== before.payment.transferNoteTemplate);
     const steps: Observable<unknown>[] = [];
-    if (ratesChanged) {
+    if (ratesChanged || dueDayChanged) {
+      const body = { electricityRate: next.electricityRate, waterRate: next.waterRate, serviceFee: next.serviceFee, ...(dueDayChanged ? { paymentDueDay: next.dueDay } : {}) };
       steps.push(
-        api.patch<PropertyResponse>(`/properties/${propertyId}`, { electricityRate: next.electricityRate, waterRate: next.waterRate, serviceFee: next.serviceFee }).pipe(
+        api.patch<PropertyResponse>(`/properties/${propertyId}`, body).pipe(
           tap((p) => this.property.property.update((cur) => ({ ...cur, ...p }))),
         ),
       );
@@ -222,7 +224,7 @@ export class SettingsStore {
     return concat(...steps).pipe(
       last(),
       tap(() => {
-        if (ratesChanged) this.property.load();
+        if (ratesChanged || dueDayChanged) this.property.load();
       }),
       map(() => undefined),
       tap({ error: (err: unknown) => this.saveError.set(err instanceof Error ? err.message : 'Chưa lưu được, thử lại sau.') }),

@@ -43,7 +43,8 @@ const settingsSchemaFor = (api: boolean) =>
     validate(p.electricityRate, ({ value }) => err(moneyError(value(), 'Giá điện', 500, 20_000)));
     validate(p.waterRate, ({ value }) => err(moneyError(value(), 'Giá nước', 1_000, 200_000)));
     validate(p.serviceFee, ({ value }) => err(moneyError(value(), 'Phí dịch vụ', 0, 5_000_000)));
-    validate(p.dueDay, ({ value, valueOf }) => err(dueDayError(Number(valueOf(p.readingStartDay)), Number(value()))));
+    // API mode has no reading days, so only the API's own 1 to 28 range applies (the select offers just those days)
+    validate(p.dueDay, ({ value, valueOf }) => err(api ? null : dueDayError(Number(valueOf(p.readingStartDay)), Number(value()))));
     const need = (bank: string, account: string, holder: string, enabled: boolean) =>
       api ? bankFieldsMissing({ bankName: bank, accountNumber: account, accountHolder: holder }) || account.trim() !== '' : enabled;
     validate(p.bankName, ({ value, valueOf }) =>

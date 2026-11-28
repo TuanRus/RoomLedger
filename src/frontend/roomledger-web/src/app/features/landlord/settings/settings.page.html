@@ -72,7 +72,14 @@
       @if (!store.sample) {
         <section class="card stack" aria-labelledby="h-cycle">
           <h2 id="h-cycle">Kỳ thu</h2>
-          <p class="muted">Chưa có dữ liệu.</p>
+          <div class="field">
+            <label for="p-d2">Hạn thanh toán</label>
+            <select id="p-d2" class="input" [formField]="f.dueDay" aria-describedby="p-d2-h">
+              @for (d of dueDays; track d) { <option [value]="'' + d">Ngày {{ d }} hằng tháng</option> }
+            </select>
+            <span class="help" id="p-d2-h">Hóa đơn kỳ tháng này có hạn vào ngày đó của tháng sau. Áp dụng cho hóa đơn lập sau khi lưu.</span>
+          </div>
+          <p class="muted">Ngày ghi chỉ số và nhắc ghi chỉ số: chưa có dữ liệu.</p>
         </section>
       } @else {
       <section class="card stack" aria-labelledby="h-cycle">

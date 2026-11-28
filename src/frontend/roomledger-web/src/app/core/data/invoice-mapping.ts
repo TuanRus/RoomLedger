@@ -35,7 +35,7 @@ export function toPayment(p: InvoiceDetailResponse['payment']): PaymentInfo | nu
     : null;
 }
 
-/** InvoiceDetailResponse -> the screen model. dueDate is not in the API yet (API-GAPS.md). */
+/** InvoiceDetailResponse -> the screen model. dueDate is null for invoices created before the API had it. */
 export function toInvoiceDetail(d: InvoiceDetailResponse): InvoiceDetail {
   return {
     invoiceId: d.invoiceId ?? '',
@@ -50,7 +50,7 @@ export function toInvoiceDetail(d: InvoiceDetailResponse): InvoiceDetail {
     total: d.total ?? 0,
     sentAt: d.sentAt ?? null,
     paidAt: d.paidAt ?? null,
-    dueDate: null,
+    dueDate: d.dueDate ?? null,
     disputes: (d.disputes ?? []).map(toDispute),
     payment: toPayment(d.payment),
   };

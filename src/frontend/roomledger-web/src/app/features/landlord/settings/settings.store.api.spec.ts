@@ -104,6 +104,18 @@ describe('SettingsStore with the API', () => {
     expect(store.settings().serviceFee).toBe(250000);
   });
 
+  it('reads the payment due day and saves a change of it in the PATCH', () => {
+    expect(store.settings().dueDay).toBe(10);   // the property in the fixture has no paymentDueDay yet: the default
+    store.saveApi({ ...store.settings(), dueDay: 25 }).subscribe();
+    const patch = http.expectOne(`${BASE}/properties/p1`);
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ electricityRate: 3800, waterRate: 20000, serviceFee: 100000, paymentDueDay: 25 });
+    patch.flush(ok({ propertyId: 'p1', electricityRate: 3800, waterRate: 20000, serviceFee: 100000, paymentDueDay: 25 }));
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [{ propertyId: 'p1', electricityRate: 3800, waterRate: 20000, serviceFee: 100000, paymentDueDay: 25 }] }));
+    http.expectOne(`${BASE}/properties/p1/rooms?limit=100`).flush(ok({ items: [] }));
+    expect(store.settings().dueDay).toBe(25);
+  });
+
   it('clears the bank details with DELETE when all three fields are emptied (and not with PUT)', () => {
     const cur = store.settings();
     const next = { ...cur, payment: { ...cur.payment, bankName: '', accountNumber: '', accountHolder: '' } };
