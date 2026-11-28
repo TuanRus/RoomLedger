@@ -6,6 +6,8 @@
     "start": "ng serve",
     "start:local-api": "ng serve --configuration local-api",
     "build": "ng build",
+    "check:env": "node scripts/check-env.mjs",
+    "build:prod": "node scripts/check-env.mjs && ng build --configuration production",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "api:generate": "openapi-typescript ../../contracts/openapi.yaml -o src/app/generated/api-types.ts"

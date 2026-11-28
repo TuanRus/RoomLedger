@@ -2676,6 +2676,8 @@ export interface components {
             electricityRate?: components["schemas"]["Money"];
             waterRate?: components["schemas"]["Money"];
             serviceFee?: components["schemas"]["Money"];
+            /** @description Ngày hạn thanh toán hàng tháng; hóa đơn kỳ M có hạn vào ngày này của tháng M+1 */
+            paymentDueDay?: number;
             roomCount?: number;
             /** Format: date-time */
             createdAt?: string;
@@ -2694,6 +2696,8 @@ export interface components {
             waterRate?: number;
             /** Format: int64 */
             serviceFee?: number;
+            /** @description Ngày hạn thanh toán hàng tháng, áp cho hóa đơn lập sau đó */
+            paymentDueDay?: number;
         };
         UpdatePaymentInfoRequest: {
             bankName: string;
@@ -2974,6 +2978,8 @@ export interface components {
             roomCode?: string;
             /** Format: uuid */
             tenancyId?: string;
+            /** @description Họ tên người thuê; null khi hợp đồng chưa có người thuê */
+            tenantName?: string | null;
             electricity?: components["schemas"]["MeterReadingResponse"] | null;
             water?: components["schemas"]["MeterReadingResponse"] | null;
         };
@@ -3001,6 +3007,8 @@ export interface components {
             tenancyId?: string;
             roomCode?: string;
             propertyName?: string;
+            /** @description Họ tên người thuê; null khi hợp đồng chưa có người thuê */
+            tenantName?: string | null;
             period?: components["schemas"]["Period"];
             status?: components["schemas"]["InvoiceStatus"];
             total?: components["schemas"]["Money"];
@@ -3008,6 +3016,11 @@ export interface components {
             sentAt?: string | null;
             /** Format: date-time */
             paidAt?: string | null;
+            /**
+             * Format: date
+             * @description Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ
+             */
+            dueDate?: string | null;
         };
         UtilityLine: {
             /** Format: uuid */
@@ -3029,6 +3042,8 @@ export interface components {
             tenancyId?: string;
             roomCode?: string;
             propertyName?: string;
+            /** @description Họ tên người thuê; null khi hợp đồng chưa có người thuê */
+            tenantName?: string | null;
             period?: components["schemas"]["Period"];
             status?: components["schemas"]["InvoiceStatus"];
             roomRent?: components["schemas"]["Money"];
@@ -3040,6 +3055,11 @@ export interface components {
             sentAt?: string | null;
             /** Format: date-time */
             paidAt?: string | null;
+            /**
+             * Format: date
+             * @description Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ
+             */
+            dueDate?: string | null;
             disputes?: components["schemas"]["DisputeResponse"][];
             /** @description Thông tin chuyển khoản của nhà trọ; null khi chủ nhà chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản */
             payment?: components["schemas"]["PaymentResponse"] | null;

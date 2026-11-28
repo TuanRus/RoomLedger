@@ -9,7 +9,7 @@ namespace RoomLedger.Api.Tests;
  * Test tích hợp MD-05 (BR-20 đến BR-24).
  *
  * @author Tuấn
- * @version 1.1
+ * @version 1.2
  */
 public class MeterInvoiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
@@ -72,6 +72,7 @@ public class MeterInvoiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var table = await (await s.LandlordClient.GetAsync($"/api/v1/properties/{s.PropertyId}/meter-readings?period=2026-11")).DataAsync();
         var row = table[0];
+        Assert.Equal(s.Tenant.Name, row.GetProperty("tenantName").GetString());
         Assert.Equal("CONFIRMED", row.GetProperty("electricity").GetProperty("status").GetString());
         Assert.True(row.GetProperty("water").GetProperty("needsReview").GetBoolean());
     }
@@ -103,9 +104,11 @@ public class MeterInvoiceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.OK, (await s.LandlordClient.PostAsync($"/api/v1/invoices/{invoiceId}/send", null)).StatusCode);
         var list = await (await s.TenantClient.GetAsync("/api/v1/invoices?period=2026-11&status=SENT")).DataAsync();
         Assert.Equal(invoiceId, list.GetProperty("items")[0].GetProperty("invoiceId").GetGuid());
+        Assert.Equal(s.Tenant.Name, list.GetProperty("items")[0].GetProperty("tenantName").GetString());
 
         var detail = await (await s.TenantClient.GetAsync($"/api/v1/invoices/{invoiceId}")).DataAsync();
         Assert.Equal(6, detail.GetProperty("water").GetProperty("usage").GetInt64());
+        Assert.Equal(s.Tenant.Name, detail.GetProperty("tenantName").GetString());
 
         var dispute = await s.TenantClient.PostJsonAsync($"/api/v1/invoices/{invoiceId}/disputes",
             new { readingId = waterId, reason = "Nước tháng này không thể dùng 6 khối" });

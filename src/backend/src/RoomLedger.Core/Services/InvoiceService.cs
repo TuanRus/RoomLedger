@@ -24,7 +24,7 @@ public record InvoiceInput(
  * Luật hóa đơn (BR-22 đến BR-24).
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public static class InvoiceService
 {
@@ -66,6 +66,23 @@ public static class InvoiceService
         {
             throw new BadRequestException(ErrorCodes.InvalidPeriod, "Kỳ này chưa bắt đầu, chưa lập hóa đơn được");
         }
+    }
+
+    /**
+     * Hạn thanh toán của hóa đơn kỳ period: ngày paymentDueDay của tháng liền sau kỳ (kỳ 2026-11, ngày 10 → 2026-12-10).
+     * Ngày hạn chỉ từ 1 đến 28 nên tháng nào cũng có.
+     *
+     * @author Tuấn
+     * @version 1.0
+     */
+    public static DateOnly DueDate(string period, int paymentDueDay)
+    {
+        if (paymentDueDay is < Property.MinPaymentDueDay or > Property.MaxPaymentDueDay)
+        {
+            throw ValidationException.For("paymentDueDay", "Ngày hạn thanh toán phải từ 1 đến 28");
+        }
+
+        return Period.EndExclusive(period).AddDays(paymentDueDay - 1);
     }
 
     /**

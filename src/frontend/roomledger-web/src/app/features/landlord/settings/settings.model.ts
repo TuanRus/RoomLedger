@@ -2,7 +2,7 @@
  * LL-06 pricing, billing-cycle and bank-transfer settings.
  *
  * API (2026-11-26): prices (PATCH /properties/{id}) and bank-transfer details with QR (payment-info) are real.
- * Still not in the contract: reading days, payment due day, reading reminder, per-room floor area,
+ * The payment due day (`paymentDueDay`, 1 to 28) is real too. Still not in the contract: reading days, reading reminder, per-room floor area,
  * the period a rent applies from and the period a price change applies from.
  */
 

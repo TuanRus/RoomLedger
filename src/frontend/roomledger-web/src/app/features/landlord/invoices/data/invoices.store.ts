@@ -46,9 +46,9 @@ function localDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** InvoiceDetailResponse -> the landlord's invoice. Tenant name and room id are joined later from the room list. */
+/** InvoiceDetailResponse -> the landlord's invoice. The room id is joined later from the room list. */
 export function toLandlordInvoice(d: InvoiceDetailResponse): LandlordInvoice {
-  return { ...toInvoiceDetail(d), roomId: null, tenantName: null, remindedAt: null, correction: null, detailPending: false };
+  return { ...toInvoiceDetail(d), roomId: null, tenantName: d.tenantName ?? null, remindedAt: null, correction: null, detailPending: false };
 }
 
 /**
@@ -69,10 +69,10 @@ export function toSummaryInvoice(i: InvoiceResponse): LandlordInvoice {
     total: i.total ?? 0,
     sentAt: i.sentAt ?? null,
     paidAt: i.paidAt ?? null,
-    dueDate: null,
+    dueDate: i.dueDate ?? null,
     disputes: [],
     roomId: null,
-    tenantName: null,
+    tenantName: i.tenantName ?? null,
     remindedAt: null,
     correction: null,
     detailPending: true,
@@ -126,14 +126,14 @@ export class LandlordInvoicesStore {
   private readonly detailSubs = new Map<string, Subscription>();
   private loading: Subscription | null = null;
 
-  /** With the API the room id and tenant name come from the room list (the room's current tenant). */
+  /** With the API the room id comes from the room list; the tenant name is the invoice's own. */
   readonly invoices = computed<LandlordInvoice[]>(() => {
     const list = this.base();
     if (!this.api) return list;
     const rooms = this.property.roomByCode();
     return list.map((i) => {
       const room = rooms.get(i.roomCode);
-      return { ...i, roomId: room?.roomId ?? null, tenantName: room?.tenantName ?? null };
+      return { ...i, roomId: room?.roomId ?? null };
     });
   });
 

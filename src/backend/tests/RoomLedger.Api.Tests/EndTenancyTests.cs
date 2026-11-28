@@ -12,7 +12,7 @@ namespace RoomLedger.Api.Tests;
  * ApiFactory.Clock là 2026-11-20; hợp đồng của Scenario bắt đầu 2026-11-01, kỳ cuối là 2026-11.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public class EndTenancyTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
@@ -131,6 +131,8 @@ public class EndTenancyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(6, invoice.GetProperty("water").GetProperty("usage").GetInt64());
         // 2.000.000 + 120 kWh × 3.500 + 6 m³ × 20.000 + 100.000; hóa đơn cũ không gộp vào
         Assert.Equal(2_640_000, invoice.GetProperty("total").GetInt64());
+        // Hóa đơn cuối cũng có hạn: ngày 10 của tháng sau kỳ cuối
+        Assert.Equal(RoomLedger.Core.Common.Period.EndExclusive(FinalPeriod).AddDays(9).ToString("yyyy-MM-dd"), invoice.GetProperty("dueDate").GetString());
 
         var tenancy = await (await s.LandlordClient.GetAsync($"/api/v1/tenancies/{s.TenancyId}")).DataAsync();
         Assert.Equal("SETTLED", tenancy.GetProperty("status").GetString());

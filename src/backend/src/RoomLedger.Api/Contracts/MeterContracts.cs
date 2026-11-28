@@ -69,9 +69,9 @@ public record CreateMeterReadingResponse(MeterReadingResponse Reading, UploadUrl
  * Một dòng trong bảng chỉ số của kỳ: phòng và hai chỉ số điện, nước.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
-public record RoomReadingsResponse(Guid RoomId, string RoomCode, Guid TenancyId, MeterReadingResponse? Electricity, MeterReadingResponse? Water);
+public record RoomReadingsResponse(Guid RoomId, string RoomCode, Guid TenancyId, string? TenantName, MeterReadingResponse? Electricity, MeterReadingResponse? Water);
 
 /**
  * Kết quả "Xác nhận tất cả": số chỉ số đã xác nhận và các chỉ số bị bỏ qua.

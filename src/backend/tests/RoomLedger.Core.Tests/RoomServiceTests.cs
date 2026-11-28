@@ -8,7 +8,7 @@ namespace RoomLedger.Core.Tests;
  * Test luật BR-05 đến BR-08.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public class RoomServiceTests
 {
@@ -50,6 +50,23 @@ public class RoomServiceTests
     {
         var ex = Assert.Throws<ValidationException>(() => RoomService.ValidateProperty("", null, 0, -1, null));
         Assert.Equal(["name", "address", "electricityRate", "waterRate"], ex.Errors.Select(e => e.Field));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(10)]
+    [InlineData(28)]
+    public void ValidatePropertyRates_AcceptsDueDayAsTheOnlyField(int dueDay) =>
+        RoomService.ValidatePropertyRates(null, null, null, dueDay);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(29)]
+    [InlineData(-5)]
+    public void ValidatePropertyRates_RejectsDueDayOutsideOneToTwentyEight(int dueDay)
+    {
+        var ex = Assert.Throws<ValidationException>(() => RoomService.ValidatePropertyRates(null, null, null, dueDay));
+        Assert.Equal(["paymentDueDay"], ex.Errors.Select(e => e.Field));
     }
 
     [Theory]

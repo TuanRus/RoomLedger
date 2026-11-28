@@ -10,7 +10,8 @@ const BASE = 'http://api.test/api/v1';
 const ok = (data: unknown) => ({ success: true, message: 'OK', data });
 
 const line = (readingId: string, previous: number, current: number, rate: number) => ({ readingId, previous, current, usage: current - previous, rate, amount: (current - previous) * rate, photoUrl: null });
-const summary = (invoiceId: string, roomCode: string, period: string, status: string, total = 3_000_000) => ({ invoiceId, roomCode, propertyName: 'Nhà trọ Hoa', period, status, total, sentAt: status === 'DRAFT' ? null : '2026-11-02T01:00:00Z', paidAt: null });
+const TENANTS: Record<string, string> = { 'P.101': 'Đặng Văn Long', 'P.102': 'Mai Thị Hồng', 'P.103': 'Cao Minh Đức' };
+const summary = (invoiceId: string, roomCode: string, period: string, status: string, total = 3_000_000) => ({ invoiceId, roomCode, propertyName: 'Nhà trọ Hoa', tenantName: TENANTS[roomCode] ?? null, period, status, total, sentAt: status === 'DRAFT' ? null : '2026-11-02T01:00:00Z', paidAt: null });
 const detail = (invoiceId: string, roomCode: string, period: string, status: string, extra: Record<string, unknown> = {}) => ({
   ...summary(invoiceId, roomCode, period, status),
   roomRent: 2_500_000,
@@ -72,7 +73,7 @@ describe('LandlordInvoicesStore with the API', () => {
     }
   });
 
-  it('loads this period, unpaid and previous-period invoices, and joins the tenant from the room list', () => {
+  it('loads this period, unpaid and previous-period invoices, and takes the tenant name from the invoices and the room id from the room list', () => {
     expect(store.sample).toBe(false);
     expect(store.status()).toBe('ready');
     expect(store.period).toBe('2026-10');

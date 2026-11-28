@@ -114,7 +114,7 @@ export function toReviewRows(rooms: RoomReadingsResponse[], kind: MeterKind): Re
     return {
       roomId: room.roomId ?? '',
       roomCode: room.roomCode ?? '',
-      tenantName: '',
+      tenantName: room.tenantName ?? '',
       reading: r ? toReading(r) : null,
       digitCropUrl: null,
       averageUsage: 0,
@@ -165,12 +165,12 @@ export class MeterReviewStore {
   /** The readings revision this copy was loaded at. */
   private seenRevision = -1;
 
-  /** Rows with the tenant's name joined from the room list (the readings response has no names). */
+  /** Rows whose tenant name falls back to the room list when the readings response has none. */
   private readonly named = computed(() => {
     const names = this.property.tenantNameByRoomId();
     const d = this.data();
     if (!names.size) return d;
-    const join = (rows: ReviewRow[]) => rows.map((r) => ({ ...r, tenantName: names.get(r.roomId) ?? r.tenantName }));
+    const join = (rows: ReviewRow[]) => rows.map((r) => ({ ...r, tenantName: r.tenantName || (names.get(r.roomId) ?? '') }));
     return { ELECTRICITY: join(d.ELECTRICITY), WATER: join(d.WATER) };
   });
 

@@ -45,6 +45,12 @@ describe('TenantInvoiceStore with the API', () => {
     expect(store.paymentOf('b')).toBeNull();
   });
 
+  it('maps the due date of the invoice, null for an old invoice', () => {
+    http.expectOne(`${BASE}/invoices?limit=24`).flush(ok({ items: [row('b', '2026-10', 'SENT')] }));
+    http.expectOne(`${BASE}/invoices/b`).flush(ok({ ...detail('b', '2026-10', 'SENT'), dueDate: '2026-11-10' }));
+    expect(store.detail('b')?.dueDate).toBe('2026-11-10');
+  });
+
   it('takes the payment details from the invoice being viewed', () => {
     http.expectOne(`${BASE}/invoices?limit=24`).flush(ok({ items: [row('b', '2026-10', 'SENT')] }));
     const payment = { bankName: 'Vietcombank', accountNumber: '0123456789', accountHolder: 'LE THI LAN', transferNote: 'P204 T10', qrUrl: 'https://s3.test/qr.png' };

@@ -38,18 +38,20 @@ public record GenerateInvoicesResponse(IReadOnlyList<GeneratedInvoice> Created, 
  * Hóa đơn trong danh sách.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public record InvoiceResponse(
     Guid InvoiceId,
     Guid TenancyId,
     string RoomCode,
     string PropertyName,
+    string? TenantName,
     string Period,
     InvoiceStatus Status,
     long Total,
     DateTimeOffset? SentAt,
-    DateTimeOffset? PaidAt);
+    DateTimeOffset? PaidAt,
+    DateOnly? DueDate);
 
 /**
  * Tiền một loại đồng hồ: chỉ số đầu, cuối, mức dùng, đơn giá, thành tiền, ảnh đồng hồ (presigned GET 5 phút).
@@ -80,13 +82,14 @@ public record DisputeResponse(
  * Chi tiết hóa đơn (MD-05-FE-04). payment là null khi nhà trọ chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public record InvoiceDetailResponse(
     Guid InvoiceId,
     Guid TenancyId,
     string RoomCode,
     string PropertyName,
+    string? TenantName,
     string Period,
     InvoiceStatus Status,
     long RoomRent,
@@ -96,6 +99,7 @@ public record InvoiceDetailResponse(
     long Total,
     DateTimeOffset? SentAt,
     DateTimeOffset? PaidAt,
+    DateOnly? DueDate,
     IReadOnlyList<DisputeResponse> Disputes,
     PaymentResponse? Payment);
 

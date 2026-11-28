@@ -14,7 +14,7 @@ namespace RoomLedger.Api.Services;
  * Nghiệp vụ hóa đơn và khiếu nại chỉ số (BR-22 đến BR-24).
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublisher events, MeterAppService meters, PropertyAppService properties, PaymentInfoAppService payments)
 {
@@ -29,7 +29,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
      * Unique index (tenancy_id, period) chặn trùng khi hai lần bấm chạy cùng lúc.
      *
      * @author Tuấn
-     * @version 1.0
+     * @version 1.1
      */
     public async Task<GenerateInvoicesResponse> GenerateAsync(Guid propertyId, GenerateInvoicesRequest req, CancellationToken ct)
     {
@@ -88,6 +88,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
                 Period = period,
                 ElectricityReadingId = elec!.Id,
                 WaterReadingId = water!.Id,
+                DueDate = InvoiceService.DueDate(period, property.PaymentDueDay),
             };
             InvoiceService.Calculate(invoice, new InvoiceInput(
                 t.Terms!.MonthlyRent!.Value,
@@ -118,7 +119,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
      * Danh sách hóa đơn: chủ nhà thấy hóa đơn của mình, người thuê chỉ thấy hóa đơn đã gửi của hợp đồng mình (BR-23 RULE 2).
      *
      * @author Tuấn
-     * @version 1.0
+     * @version 1.1
      */
     public async Task<PagedResult<InvoiceResponse>> ListAsync(string? period, InvoiceStatus? status, int? limit, string? cursor, CancellationToken ct)
     {
@@ -141,24 +142,33 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
         }
 
         var rows = await query.Keyset(PageCursor.Decode(cursor), take)
-            .Select(i => new { Invoice = i, RoomCode = i.Tenancy!.Room!.Code, PropertyName = i.Tenancy.Room.Property!.Name })
+            .Select(i => new
+            {
+                Invoice = i,
+                RoomCode = i.Tenancy!.Room!.Code,
+                PropertyName = i.Tenancy.Room.Property!.Name,
+                TenantName = db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
+            })
             .ToListAsync(ct);
         return Paging.ToPage(rows, take, r => new PageCursor(r.Invoice.CreatedAt, r.Invoice.Id), r => new InvoiceResponse(
-            r.Invoice.Id, r.Invoice.TenancyId, r.RoomCode, r.PropertyName, r.Invoice.Period, r.Invoice.Status,
-            r.Invoice.Total, r.Invoice.SentAt, r.Invoice.PaidAt));
+            r.Invoice.Id, r.Invoice.TenancyId, r.RoomCode, r.PropertyName, r.TenantName, r.Invoice.Period, r.Invoice.Status,
+            r.Invoice.Total, r.Invoice.SentAt, r.Invoice.PaidAt, r.Invoice.DueDate));
     }
 
     /**
      * Chi tiết hóa đơn kèm ảnh đồng hồ (presigned GET 5 phút), khiếu nại và thông tin chuyển khoản của nhà trọ (null nếu chưa nhập đủ).
      *
      * @author Tuấn
-     * @version 1.0
+     * @version 1.1
      */
     public async Task<InvoiceDetailResponse> GetAsync(Guid invoiceId, CancellationToken ct)
     {
         var row = await VisibleInvoices()
             .Where(i => i.Id == invoiceId)
-            .Select(i => new { Invoice = i, RoomCode = i.Tenancy!.Room!.Code, PropertyName = i.Tenancy.Room.Property!.Name, Property = i.Tenancy.Room.Property })
+            .Select(i => new { Invoice = i, RoomCode = i.Tenancy!.Room!.Code, PropertyName = i.Tenancy.Room.Property!.Name,
+                Property = i.Tenancy.Room.Property,
+                TenantName = db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
+            })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Không tìm thấy hóa đơn");
         var inv = row.Invoice;
         var readings = await db.MeterReadings.AsNoTracking()
@@ -171,12 +181,12 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
 
         string? Photo(Guid id) => readings.TryGetValue(id, out var m) ? meters.ToResponse(m, null).PhotoUrl : null;
         return new InvoiceDetailResponse(
-            inv.Id, inv.TenancyId, row.RoomCode, row.PropertyName, inv.Period, inv.Status, inv.RoomRent,
+            inv.Id, inv.TenancyId, row.RoomCode, row.PropertyName, row.TenantName, inv.Period, inv.Status, inv.RoomRent,
             new UtilityLine(inv.ElectricityReadingId, inv.ElectricityPrevious, inv.ElectricityCurrent,
                 inv.ElectricityCurrent - inv.ElectricityPrevious, inv.ElectricityRate, inv.ElectricityAmount, Photo(inv.ElectricityReadingId)),
             new UtilityLine(inv.WaterReadingId, inv.WaterPrevious, inv.WaterCurrent,
                 inv.WaterCurrent - inv.WaterPrevious, inv.WaterRate, inv.WaterAmount, Photo(inv.WaterReadingId)),
-            inv.ServiceFee, inv.Total, inv.SentAt, inv.PaidAt,
+            inv.ServiceFee, inv.Total, inv.SentAt, inv.PaidAt, inv.DueDate,
             disputes.Select(ToDisputeResponse).ToList(),
             payments.ForInvoice(row.Property, row.RoomCode, inv.Period));
     }
@@ -306,7 +316,8 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
     private async Task<InvoiceResponse> SummaryAsync(Guid invoiceId, CancellationToken ct) =>
         await db.Invoices.AsNoTracking().Where(i => i.Id == invoiceId)
             .Select(i => new InvoiceResponse(i.Id, i.TenancyId, i.Tenancy!.Room!.Code, i.Tenancy.Room.Property!.Name,
-                i.Period, i.Status, i.Total, i.SentAt, i.PaidAt))
+                db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
+                i.Period, i.Status, i.Total, i.SentAt, i.PaidAt, i.DueDate))
             .FirstAsync(ct);
 
     private static DisputeResponse ToDisputeResponse(Dispute d) =>
