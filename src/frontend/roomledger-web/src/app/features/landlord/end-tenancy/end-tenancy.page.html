@@ -43,9 +43,9 @@
             <p class="muted">{{ end.tenantName }} · {{ day(end.endDate ?? '') }}</p>
           </div>
           <ul class="rules">
-            <li class="ok"><app-icon name="i-check" />Hóa đơn cuối kỳ {{ end.finalPeriod }} đã tạo ở dạng nháp. Vào Hóa đơn để gửi người thuê.</li>
+            <li class="ok"><app-icon name="i-check" />Hóa đơn cuối tháng {{ end.finalPeriod }} đã tạo ở dạng nháp. Vào Hóa đơn để gửi người thuê.</li>
             @if (end.unpaidPrevious) {
-              <li class="ok"><app-icon name="i-check" />Nợ kỳ trước {{ end.unpaidPrevious | vnd }} vẫn nằm ở các hóa đơn cũ, thu riêng.</li>
+              <li class="ok"><app-icon name="i-check" />Nợ tháng trước {{ end.unpaidPrevious | vnd }} vẫn nằm ở các hóa đơn cũ, thu riêng.</li>
             }
             <li class="ok"><app-icon name="i-check" />{{ end.roomCode }} thành phòng trống.</li>
             @if (end.targetRoom; as t) {
@@ -78,7 +78,7 @@
             <div class="field target">
               <label for="end-date">Ngày kết thúc</label>
               <app-date-field inputId="end-date" [(value)]="flow.endDate" describedBy="end-date-h" />
-              <span class="help" id="end-date-h">@if (flow.endDate()) { {{ flow.endDate() | day: 'long' }} · }Kỳ cuối là tháng {{ flow.finalPeriod() || '—' }}.</span>
+              <span class="help" id="end-date-h">@if (flow.endDate()) { {{ flow.endDate() | day: 'long' }} · }Tháng cuối là {{ flow.finalPeriod() || '—' }}.</span>
             </div>
             @if (flow.kind() === 'MOVE') {
               <div class="field target">
@@ -101,7 +101,7 @@
           </section>
 
           <section class="card step" id="step-2" aria-labelledby="h-step-2">
-            <div class="row between wrap"><h2 id="h-step-2">2 · Chỉ số cuối kỳ {{ flow.finalPeriod() || '—' }}</h2>
+            <div class="row between wrap"><h2 id="h-step-2">2 · Chỉ số cuối tháng {{ flow.finalPeriod() || '—' }}</h2>
               @if (flow.readingsApproved()) { <span class="chip ok"><app-icon name="i-check" />Đủ chỉ số</span> }
               @else { <span class="chip warn"><app-icon name="i-clock" />Chưa đủ</span> }
             </div>
@@ -114,7 +114,7 @@
                 @let job = flow.jobs()[k];
                 <div class="r-block" [attr.data-kind]="k">
                   <b>{{ kindLabel(k) }}</b>
-                  <span class="small muted">Kỳ trước {{ r?.previous != null ? (r!.previous! | num) : '—' }} {{ unit(k) }}</span>
+                  <span class="small muted">Tháng trước {{ r?.previous != null ? (r!.previous! | num) : '—' }} {{ unit(k) }}</span>
                   @switch (phase) {
                     @case ('approved') { <span class="chip ok"><app-icon name="i-check" />Đã duyệt {{ r?.value | num }} {{ unit(k) }}</span> }
                     @case ('uploading') { <span class="chip neu"><app-icon name="i-clock" />Đang tải ảnh {{ job?.progress ?? 0 }}%</span> }
@@ -122,10 +122,10 @@
                     @case ('pending') { <span class="chip warn"><app-icon name="i-clock" />Chờ duyệt</span> }
                     @default { <span class="chip neu"><app-icon name="i-camera" />Chưa ghi</span> }
                   }
-                  @if (r?.photoUrl) { <img class="thumb" [ngSrc]="r!.photoUrl!" width="56" height="42" [alt]="'Ảnh đồng hồ ' + kindLabel(k).toLowerCase() + ' cuối kỳ'"> }
+                  @if (r?.photoUrl) { <img class="thumb" [ngSrc]="r!.photoUrl!" width="56" height="42" [alt]="'Ảnh đồng hồ ' + kindLabel(k).toLowerCase() + ' cuối tháng'"> }
                 </div>
                 @if (flow.missingPrevious(k)) {
-                  <p class="banner warn" role="status"><app-icon name="i-info" /><span>Chưa có chỉ số {{ kindLabel(k).toLowerCase() }} kỳ trước hoặc chỉ số nhận phòng của phòng này, nên chưa lập được hóa đơn cuối. Hãy nhập chỉ số nhận phòng ở biên bản nhận phòng, hoặc chọn "Thay đồng hồ" nếu đồng hồ đã được thay.</span></p>
+                  <p class="banner warn" role="status"><app-icon name="i-info" /><span>Chưa có chỉ số {{ kindLabel(k).toLowerCase() }} tháng trước hoặc chỉ số nhận phòng của phòng này, nên chưa lập được hóa đơn cuối. Hãy nhập chỉ số nhận phòng ở biên bản nhận phòng, hoặc chọn "Thay đồng hồ" nếu đồng hồ đã được thay.</span></p>
                 }
                 @if (job?.error; as message) {
                   <p class="banner warn" role="alert"><app-icon name="i-alert" /><span>{{ message }}</span><button type="button" class="btn sec sm" (click)="flow.discardJob(k)">Bỏ ảnh này</button></p>
@@ -153,7 +153,7 @@
           </section>
 
           <section class="card step" id="step-3" aria-labelledby="h-step-3">
-            <div class="row between wrap"><h2 id="h-step-3">3 · Hóa đơn cuối kỳ {{ flow.finalPeriod() || '—' }}</h2>
+            <div class="row between wrap"><h2 id="h-step-3">3 · Hóa đơn cuối tháng {{ flow.finalPeriod() || '—' }}</h2>
               @if (inv.invoiceTotal != null) { <span class="chip ok"><app-icon name="i-check" />Sẵn sàng</span> }
               @else if (!flow.readingsApproved()) { <span class="chip neu"><app-icon name="i-clock" />Chờ đủ chỉ số</span> }
               @else { <span class="chip warn"><app-icon name="i-edit" />Chưa nhập tiền phòng</span> }
@@ -166,7 +166,7 @@
               </div>
               <span class="help" id="fin-r-help">Không tự chia theo ngày. Tiền phòng đủ tháng: {{ flow.monthlyRent() | vnd }}.</span>
               @if (end?.kind === 'MOVE') {
-                <span class="help">Phòng mới tính tiền phòng từ kỳ này; nhập tiền phòng cũ cho phần đã ở.</span>
+                <span class="help">Phòng mới tính tiền phòng từ tháng này; nhập tiền phòng cũ cho phần đã ở.</span>
               }
             </div>
             <table class="lines">
@@ -177,8 +177,8 @@
                 <tr><td>Nước<small>@if (inv.water; as w) { {{ w.usage | num }} m³ × {{ w.rate | vnd }} } @else { chờ chỉ số cuối }</small></td><td>@if (inv.water; as w) { {{ w.amount | vnd }} } @else { <span class="muted">—</span> }</td></tr>
                 <tr><td>Phí dịch vụ</td><td>{{ inv.serviceFee | vnd }}</td></tr>
                 <tr class="total"><td>Hóa đơn cuối<small>sẽ ở dạng nháp, gửi người thuê sau</small></td><td>@if (inv.invoiceTotal != null) { {{ inv.invoiceTotal | vnd }} } @else { <span class="muted">—</span> }</td></tr>
-                <tr><td>Nợ kỳ trước<small>hóa đơn đã gửi chưa thu, không gộp vào hóa đơn cuối</small></td><td>{{ inv.unpaidPrevious | vnd }}</td></tr>
-                <tr class="total"><td>Tổng cần thu<small>hóa đơn cuối và nợ kỳ trước</small></td><td>@if (inv.toCollect != null) { {{ inv.toCollect | vnd }} } @else { <span class="muted">—</span> }</td></tr>
+                <tr><td>Nợ tháng trước<small>hóa đơn đã gửi chưa thu, không gộp vào hóa đơn cuối</small></td><td>{{ inv.unpaidPrevious | vnd }}</td></tr>
+                <tr class="total"><td>Tổng cần thu<small>hóa đơn cuối và nợ tháng trước</small></td><td>@if (inv.toCollect != null) { {{ inv.toCollect | vnd }} } @else { <span class="muted">—</span> }</td></tr>
                 <tr><td>Tiền cọc<small>chỉ hiển thị, hệ thống không tự trừ cọc</small></td><td>{{ inv.deposit | vnd }}</td></tr>
                 <tr class="total"><td>@if (inv.balance != null && inv.balance < 0) { Người thuê cần trả thêm } @else { Hoàn cho người thuê }<small>tiền cọc trừ tổng cần thu</small></td><td>@if (inv.balance != null) { {{ (inv.balance < 0 ? -inv.balance : inv.balance) | vnd }} } @else { <span class="muted">—</span> }</td></tr>
               </tbody>
@@ -309,7 +309,7 @@
         <div class="tablewrap">
           <table class="table">
             <caption class="sr">Chỉ số cuối {{ d.roomCode }}</caption>
-            <thead><tr><th scope="col">Loại</th><th scope="col">Ảnh</th><th scope="col" class="num">Kỳ trước</th><th scope="col" class="num">Chỉ số cuối</th><th scope="col" class="num">Tiêu thụ</th><th scope="col">Trạng thái</th></tr></thead>
+            <thead><tr><th scope="col">Loại</th><th scope="col">Ảnh</th><th scope="col" class="num">Tháng trước</th><th scope="col" class="num">Chỉ số cuối</th><th scope="col" class="num">Tiêu thụ</th><th scope="col">Trạng thái</th></tr></thead>
             <tbody>
               @for (r of readings(); track r.kind) {
                 <tr>

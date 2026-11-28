@@ -27,7 +27,7 @@ export function proposedValueError(raw: string, previous: number, recorded: numb
   if (!v) return 'Nhập chỉ số bạn thấy trên đồng hồ';
   if (!/^\d+$/.test(v)) return 'Chỉ nhập số nguyên, không có dấu chấm hay chữ';
   const n = Number(v);
-  if (n < previous) return `Không thể nhỏ hơn chỉ số kỳ trước (${num.format(previous)})`;
+  if (n < previous) return `Không thể nhỏ hơn chỉ số tháng trước (${num.format(previous)})`;
   if (n === recorded) return 'Số này giống số chủ nhà đã ghi';
   return null;
 }

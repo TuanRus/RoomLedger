@@ -59,7 +59,7 @@
           </button>
         }
         @if (tooLow()) {
-          <span class="err" [id]="'cap-h-' + room.roomId"><app-icon name="i-alert" />Nhỏ hơn kỳ trước ({{ slot.previousValue | num }} {{ unit }}). Kiểm tra lại số trên đồng hồ.</span>
+          <span class="err" [id]="'cap-h-' + room.roomId"><app-icon name="i-alert" />Nhỏ hơn tháng trước ({{ slot.previousValue | num }} {{ unit }}). Kiểm tra lại số trên đồng hồ.</span>
         } @else {
           <span class="help" [id]="'cap-h-' + room.roomId">{{ job.aiTimedOut ? 'AI chưa đọc xong, bạn có thể tự nhập số.' : unreadable ? 'Nhìn mặt đồng hồ' + (slot.meterNo ? ' ' + slot.meterNo : '') + ' và nhập đủ dãy số.' : job.aiValue == null ? 'Nhìn mặt đồng hồ và nhập đủ dãy số.' : 'Số trên ảnh khác? Chạm vào ô để sửa.' }}</span>
         }
@@ -67,8 +67,8 @@
 
       <div class="sheet">
         <dl class="kv">
-          <dt>Kỳ trước ({{ prevPeriod() }})</dt><dd>{{ slot.previousValue | num }} {{ unit }}</dd>
-          <dt>Tiêu thụ kỳ này</dt><dd><b>{{ cost() ? (cost()!.usage | num) + ' ' + unit : '—' }}</b></dd>
+          <dt>Tháng trước ({{ prevPeriod() }})</dt><dd>{{ slot.previousValue | num }} {{ unit }}</dd>
+          <dt>Tiêu thụ tháng này</dt><dd><b>{{ cost() ? (cost()!.usage | num) + ' ' + unit : '—' }}</b></dd>
           <dt>Thành tiền</dt><dd class="money">{{ cost() ? (cost()!.amount | vnd) : '—' }}</dd>
         </dl>
       </div>

@@ -128,7 +128,7 @@ export class LandlordOverviewPage {
         icon: 'i-flag',
         title: 'Nhắc tiền quá hạn',
         detail: o.overdue
-          .map((i) => `${i.roomCode} kỳ ${+i.period.slice(5)}${i.daysLate != null ? `, quá ${i.daysLate} ngày` : ' chưa thanh toán'}`)
+          .map((i) => `${i.roomCode} tháng ${+i.period.slice(5)}${i.daysLate != null ? `, quá ${i.daysLate} ngày` : ' chưa thanh toán'}`)
           .join(' · '),
         money: this.store.overdueTotal(),
         link: '/landlord/invoices',

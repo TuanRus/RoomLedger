@@ -32,7 +32,7 @@ const DAY_MS = 86_400_000;
 /** Why a room got no draft invoice (GenerateInvoicesResponse.skipped[].reason), in the landlord's words. */
 export const SKIP_REASONS: Record<string, string> = {
   MISSING_READINGS: 'chưa duyệt đủ chỉ số',
-  MISSING_PREVIOUS_READING: 'thiếu chỉ số kỳ trước',
+  MISSING_PREVIOUS_READING: 'thiếu chỉ số tháng trước',
   NO_LOCKED_CONTRACT: 'hợp đồng chưa xác nhận',
 };
 

@@ -30,12 +30,12 @@
     @if (next(); as n) {
       @if (n.kind === 'invoice') {
         <a class="next" [routerLink]="['..', n.invoice.invoiceId]">
-          <span><b>Kỳ tiếp theo · {{ n.invoice.period | period }}</b><span class="small muted">{{ n.invoice.total | vnd }} · {{ n.invoice.status === 'PAID' ? 'đã thanh toán' : 'chưa thanh toán' }}</span></span>
+          <span><b>Tháng tiếp theo · {{ n.invoice.period | period }}</b><span class="small muted">{{ n.invoice.total | vnd }} · {{ n.invoice.status === 'PAID' ? 'đã thanh toán' : 'chưa thanh toán' }}</span></span>
           <app-icon name="i-chev" />
         </a>
       } @else {
         <div class="next">
-          <span><b>Kỳ tiếp theo · {{ n.period | period }}</b><span class="small muted">@if (n.window) { Chủ nhà ghi chỉ số {{ n.window }} } @else { Hóa đơn đến sau khi chủ nhà ghi và duyệt chỉ số }</span></span>
+          <span><b>Tháng tiếp theo · {{ n.period | period }}</b><span class="small muted">@if (n.window) { Chủ nhà ghi chỉ số {{ n.window }} } @else { Hóa đơn đến sau khi chủ nhà ghi và duyệt chỉ số }</span></span>
           @if (sample) {
             <button type="button" class="btn sm sec" [attr.aria-pressed]="notify()" (click)="notify.set(!notify())">
               @if (notify()) { <app-icon name="i-check" size="sm" />Sẽ báo qua email } @else { Báo tôi }
@@ -47,14 +47,14 @@
   </ng-template>
 
   @if (!viewport.isPhone()) {
-    <div class="top"><div><h1>Hóa đơn kỳ {{ inv.period | period }}</h1><p class="sub">Gửi {{ inv.sentAt | stamp }} · @if (isPaid()) { đã thanh toán {{ inv.paidAt | stamp }} } @else { hạn thanh toán {{ dueDate() }} }</p></div></div>
+    <div class="top"><div><h1>Hóa đơn tháng {{ inv.period | period }}</h1><p class="sub">Gửi {{ inv.sentAt | stamp }} · @if (isPaid()) { đã thanh toán {{ inv.paidAt | stamp }} } @else { hạn thanh toán {{ dueDate() }} }</p></div></div>
     <div class="pay3">
-      <nav aria-label="Các kỳ hóa đơn">
+      <nav aria-label="Các tháng hóa đơn">
         <ul class="periods">
           @for (h of history(); track h.invoiceId) {
             <li [class.on]="h.invoiceId === inv.invoiceId">
               <a [routerLink]="['..', h.invoiceId]" [attr.aria-current]="h.invoiceId === inv.invoiceId ? 'page' : null">
-                <span><b>Kỳ {{ h.period | period }}</b>{{ h.total | vnd }}</span>
+                <span><b>Tháng {{ h.period | period }}</b>{{ h.total | vnd }}</span>
                 <app-status-chip [invoice]="h.status" />
               </a>
             </li>
@@ -97,7 +97,7 @@
   } @else {
     <div class="m-head">
       <a class="iconbtn" routerLink="/tenant/invoices" aria-label="Về danh sách hóa đơn"><app-icon name="i-back" /></a>
-      <h1>Hóa đơn kỳ {{ inv.period | period }}</h1>
+      <h1>Hóa đơn tháng {{ inv.period | period }}</h1>
     </div>
     @if (isPaid()) {
       <ng-container [ngTemplateOutlet]="paidHero" />
@@ -131,7 +131,7 @@
   <dialog #photoDialog class="photo-dialog" (close)="photoKind.set(null)" aria-labelledby="pd-t">
     @if (photoLine(); as pl) {
       <div class="pd-head">
-        <h2 id="pd-t">{{ pl.name }} · kỳ {{ inv.period | period }}</h2>
+        <h2 id="pd-t">{{ pl.name }} · tháng {{ inv.period | period }}</h2>
         <button type="button" class="iconbtn" aria-label="Đóng" (click)="closePhoto()"><app-icon name="i-x" /></button>
       </div>
       <app-meter-photo [kind]="pl.kind" [photoUrl]="pl.line.photoUrl" [previous]="pl.line.previous" [current]="pl.line.current" [roomCode]="inv.roomCode"

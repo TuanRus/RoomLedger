@@ -33,7 +33,7 @@
   @if (drafts > 0) {
     <div class="banner info">
       <app-icon name="i-info" />
-      <span><b>Kỳ {{ store.period | period }}: {{ counts.all }} hóa đơn, đã gửi {{ counts.sent }}, còn {{ drafts }} nháp.</b> Người thuê chưa thấy hóa đơn nháp. Hóa đơn chỉ được tạo từ chỉ số bạn đã duyệt@if (missing.length) {, nên {{ missing.length }} phòng chưa có ({{ missing.join(', ') }}): <a routerLink="/landlord/meter-readings">duyệt nốt chỉ số</a> để có hóa đơn}.</span>
+      <span><b>Tháng {{ store.period | period }}: {{ counts.all }} hóa đơn, đã gửi {{ counts.sent }}, còn {{ drafts }} nháp.</b> Người thuê chưa thấy hóa đơn nháp. Hóa đơn chỉ được tạo từ chỉ số bạn đã duyệt@if (missing.length) {, nên {{ missing.length }} phòng chưa có ({{ missing.join(', ') }}): <a routerLink="/landlord/meter-readings">duyệt nốt chỉ số</a> để có hóa đơn}.</span>
       @if (filter() !== 'draft') {
         <button type="button" class="btn sm sec" (click)="filter.set('draft')">Xem {{ drafts }} nháp</button>
       }
@@ -41,7 +41,7 @@
   } @else {
     <div class="banner ok">
       <app-icon name="i-check-c" />
-      <span><b>Đã gửi cả {{ counts.all }} hóa đơn kỳ {{ store.period | period }}.</b>
+      <span><b>Đã gửi cả {{ counts.all }} hóa đơn tháng {{ store.period | period }}.</b>
         @if (store.lastBatch(); as b) { {{ b.count }} hóa đơn gửi lúc {{ b.at | stamp }}; người thuê đã nhận email. }
         @if (missing.length) { {{ missing.length }} phòng còn chờ chỉ số ({{ missing.join(', ') }}): <a routerLink="/landlord/meter-readings">duyệt nốt chỉ số</a>. }</span>
       @if (store.sample && remindable().length > 0) {
@@ -61,7 +61,7 @@
 
 <ng-template #detail let-inv>
   <div class="row between">
-    <h2>{{ inv.roomCode }} · kỳ {{ inv.period | period }}</h2>
+    <h2>{{ inv.roomCode }} · tháng {{ inv.period | period }}</h2>
     <ng-container [ngTemplateOutlet]="status" [ngTemplateOutletContext]="{ $implicit: inv }" />
   </div>
   <p class="small muted meta">
@@ -118,7 +118,7 @@
 
 @if (!viewport.isPhone()) {
   <div class="top">
-    <div><h1>Hóa đơn</h1><p class="sub">Kỳ {{ store.period | period }}@if (store.dueDate) { · hạn thanh toán {{ store.dueDate | day }} }</p></div>
+    <div><h1>Hóa đơn</h1><p class="sub">Tháng {{ store.period | period }}@if (store.dueDate) { · hạn thanh toán {{ store.dueDate | day }} }</p></div>
     <div class="acts">
       <ng-container [ngTemplateOutlet]="headerAction" />
     </div>
@@ -129,14 +129,14 @@
       <ng-container [ngTemplateOutlet]="pills" />
       <div class="tablewrap">
         <table class="table">
-          <caption class="sr">Hóa đơn kỳ {{ store.period | period }}</caption>
+          <caption class="sr">Hóa đơn tháng {{ store.period | period }}</caption>
           <thead><tr><th scope="col">Phòng</th><th scope="col">Người thuê</th>@if (store.sample) { <th scope="col" class="num">Điện</th><th scope="col" class="num">Nước</th> }<th scope="col" class="num">Tổng</th><th scope="col">Trạng thái</th></tr></thead>
           <tbody>
             @for (inv of visible(); track inv.invoiceId) {
               <tr [class.sel]="selectedId() === inv.invoiceId" (click)="selectedId.set(inv.invoiceId)">
                 <td>
                   <button type="button" class="room" [attr.aria-current]="selectedId() === inv.invoiceId" (click)="selectedId.set(inv.invoiceId)">
-                    <b>{{ inv.roomCode }}</b>@if (inv.period !== store.period) { <span class="muted small"> kỳ {{ +inv.period.slice(5) }}</span> }
+                    <b>{{ inv.roomCode }}</b>@if (inv.period !== store.period) { <span class="muted small"> tháng {{ +inv.period.slice(5) }}</span> }
                   </button>
                 </td>
                 <td>{{ inv.tenantName ?? '—' }}</td>
@@ -171,7 +171,7 @@
       <ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: inv }" />
     </section>
   } @else {
-    <div class="m-head"><h1>Hóa đơn</h1><span class="muted small">Kỳ {{ store.period | period }}@if (store.dueDate) { · hạn {{ store.dueDate | day }} }</span></div>
+    <div class="m-head"><h1>Hóa đơn</h1><span class="muted small">Tháng {{ store.period | period }}@if (store.dueDate) { · hạn {{ store.dueDate | day }} }</span></div>
     <ng-container [ngTemplateOutlet]="banner" />
     <div class="m-action"><ng-container [ngTemplateOutlet]="headerAction" /></div>
     <div class="m-pills"><ng-container [ngTemplateOutlet]="pills" /></div>
@@ -181,7 +181,7 @@
         @for (inv of g.items; track inv.invoiceId) {
           <li>
             <button type="button" class="m-open" (click)="selectedId.set(inv.invoiceId)">
-              <span class="m-text"><b>{{ inv.roomCode }}@if (inv.period !== store.period) { <span class="muted small"> · kỳ {{ +inv.period.slice(5) }}</span> }</b><span class="small muted">{{ inv.tenantName ?? '—' }}</span></span>
+              <span class="m-text"><b>{{ inv.roomCode }}@if (inv.period !== store.period) { <span class="muted small"> · tháng {{ +inv.period.slice(5) }}</span> }</b><span class="small muted">{{ inv.tenantName ?? '—' }}</span></span>
               <span class="m-val"><b>{{ inv.total | vnd }}</b><ng-container [ngTemplateOutlet]="status" [ngTemplateOutletContext]="{ $implicit: inv }" /></span>
               <app-icon name="i-chev" />
             </button>
@@ -195,7 +195,7 @@
 }
 
 <dialog #sendDialog class="rl-dlg" aria-labelledby="send-t">
-  <h2 id="send-t">Gửi {{ drafts }} hóa đơn kỳ {{ store.period | period }}?</h2>
+  <h2 id="send-t">Gửi {{ drafts }} hóa đơn tháng {{ store.period | period }}?</h2>
   <dl class="kv">
     <dt>Số hóa đơn</dt><dd>{{ drafts }} phòng</dd>
     <dt>Tổng tiền</dt><dd><b>{{ store.draftTotal() | vnd }}</b></dd>
@@ -221,7 +221,7 @@
   <p class="small muted">Mỗi người thuê nhận một email nhắc kèm hóa đơn và thông tin chuyển khoản. Phòng chưa tới hạn không bị nhắc.</p>
   <ul class="rules">
     @for (i of remindable(); track i.invoiceId) {
-      <li><app-icon name="i-flag" /><span><b>{{ i.roomCode }}</b> · {{ i.tenantName }} · kỳ {{ i.period | period }} · {{ i.total | vnd }} · quá {{ overdue(i) }} ngày</span></li>
+      <li><app-icon name="i-flag" /><span><b>{{ i.roomCode }}</b> · {{ i.tenantName }} · tháng {{ i.period | period }} · {{ i.total | vnd }} · quá {{ overdue(i) }} ngày</span></li>
     }
   </ul>
   <div class="dlg-acts">

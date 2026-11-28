@@ -13,7 +13,7 @@ describe('dispute rules', () => {
   it('checks the proposed reading', () => {
     expect(proposedValueError('', 61, 67)).toBe('Nhập chỉ số bạn thấy trên đồng hồ');
     expect(proposedValueError('6,5', 61, 67)).toContain('số nguyên');
-    expect(proposedValueError('60', 61, 67)).toContain('kỳ trước (61)');
+    expect(proposedValueError('60', 61, 67)).toContain('tháng trước (61)');
     expect(proposedValueError('1000', 1102, 1284)).toContain('(1.102)');
     expect(proposedValueError('67', 61, 67)).toBe('Số này giống số chủ nhà đã ghi');
     expect(proposedValueError(' 65 ', 61, 67)).toBeNull();

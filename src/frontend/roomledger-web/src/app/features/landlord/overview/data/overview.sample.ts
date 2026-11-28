@@ -36,6 +36,6 @@ export const OVERVIEW_SAMPLE: OverviewData = {
     rooms: { total: 36, occupied: 32, vacant: 4 },
     lastPeriod: { period: '2026-10', paid: 30, total: 32, overdue: 2 },
     contracts: { needAction: 1, note: 'P.305 báo “Không đúng”' },
-    disputes: { open: 0, note: 'kỳ 10 đã trả lời hết' },
+    disputes: { open: 0, note: 'tháng 10 đã trả lời hết' },
   },
 };

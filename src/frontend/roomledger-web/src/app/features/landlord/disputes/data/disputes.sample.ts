@@ -68,9 +68,9 @@ export const LANDLORD_DISPUTES: LandlordDispute[] = [
   {
     disputeId: 'dp-305-2026-10', invoiceId: 'inv-305-2026-10', readingId: null,
     roomCode: 'P.305', tenantName: 'Phạm Quốc Huy', period: '2026-10',
-    reason: 'Tiền điện kỳ 10 cao hơn em nghĩ, anh chị kiểm tra lại chỉ số giúp em.',
+    reason: 'Tiền điện tháng 10 cao hơn em nghĩ, anh chị kiểm tra lại chỉ số giúp em.',
     status: 'RESOLVED', resolution: 'KEPT',
-    response: 'Chị đã xem lại ảnh công tơ ngày 01/11: số 2.620, kỳ trước 2.393, dùng 227 kWh, đúng như các tháng trước. Chị giữ nguyên hóa đơn.',
+    response: 'Chị đã xem lại ảnh công tơ ngày 01/11: số 2.620, tháng trước 2.393, dùng 227 kWh, đúng như các tháng trước. Chị giữ nguyên hóa đơn.',
     createdAt: '2026-11-08T20:10:00+07:00', resolvedAt: '2026-11-09T08:30:00+07:00',
     reading: null,
   },

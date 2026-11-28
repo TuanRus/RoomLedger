@@ -35,7 +35,7 @@
           <b>Chờ chủ nhà trả lời</b>
           <p class="small muted note">
             Chủ nhà xem lại {{ d.photoUrl ? 'ảnh gốc' : 'hóa đơn' }} rồi trả lời bạn: sửa số (hóa đơn được tính lại) hoặc giữ nguyên kèm lý do.
-            Bạn nhận email khi có trả lời. Hóa đơn kỳ {{ d.period | period }} tạm ở trạng thái “Đang khiếu nại”.
+            Bạn nhận email khi có trả lời. Hóa đơn tháng {{ d.period | period }} tạm ở trạng thái “Đang khiếu nại”.
           </p>
           @if (d.photoUrl) {
             <button type="button" class="ph-btn" (click)="photo.emit(d)">
@@ -55,7 +55,7 @@
         <span class="dot ok"><app-icon name="i-bill" /></span>
         <div>
           <time [attr.datetime]="d.resolvedAt">{{ shortStamp(d.resolvedAt!) }}</time>
-          <b>Hóa đơn kỳ {{ d.period | period }} được tính lại</b>
+          <b>Hóa đơn tháng {{ d.period | period }} được tính lại</b>
           @if (corrected(); as c) {
             <p class="small muted calc">
               {{ d.subject === 'WATER' ? 'Nước' : 'Điện' }}
@@ -110,13 +110,13 @@
       <p class="small muted">Đối chiếu đồng hồ trong phòng với ảnh gốc; nếu số vẫn khác, gửi khiếu nại mới kèm số bạn thấy, hoặc nói trực tiếp với chủ nhà.</p>
       <div class="acts">
         <a class="btn sec" routerLink="/tenant/disputes/new" [queryParams]="newDisputeParams()"><app-icon name="i-talk" />Gửi khiếu nại mới</a>
-        <a class="btn ghost" [routerLink]="['/tenant/invoices', d.invoiceId]">Xem hóa đơn kỳ {{ d.period | period }}</a>
+        <a class="btn ghost" [routerLink]="['/tenant/invoices', d.invoiceId]">Xem hóa đơn tháng {{ d.period | period }}</a>
       </div>
     </div>
   }
   @case ('waiting') {
     <div class="acts">
-      <a class="btn sec" [routerLink]="['/tenant/invoices', d.invoiceId]"><app-icon name="i-bill" />Xem hóa đơn kỳ {{ d.period | period }}</a>
+      <a class="btn sec" [routerLink]="['/tenant/invoices', d.invoiceId]"><app-icon name="i-bill" />Xem hóa đơn tháng {{ d.period | period }}</a>
     </div>
   }
 }
