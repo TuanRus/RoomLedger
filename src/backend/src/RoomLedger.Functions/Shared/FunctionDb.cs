@@ -30,6 +30,14 @@ public static class FunctionDb
     });
 
     /**
+     * Data source Npgsql dùng chung, cho Lambda chỉ cần SQL thuần (không dựng model EF, khởi động nhanh hơn).
+     *
+     * @author Tuấn
+     * @version 1.0
+     */
+    public static NpgsqlDataSource Source => DataSource.Value;
+
+    /**
      * Mở một DbContext hệ thống.
      *
      * @author Tuấn
