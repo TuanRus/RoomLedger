@@ -31,8 +31,9 @@ confirmed reading cannot be reopened. Review reasons from the contract (`LOW_CON
 
 **Update (2026-11-25, later):** every landlord and tenant screen now reads the API in API mode, and shows an
 empty state, "—" or "Chưa có dữ liệu" for the fields listed below instead of sample values. Sample data is used only
-by the default dev build (`pnpm start`) and the unit tests. Still stubs until Cognito sign-in lands (PR #31): sign-in,
-forgot password and accepting an invite (disabled in API mode).
+by the default dev build (`pnpm start`) and the unit tests. In the API build, sign-up, email code, sign-in (SRP),
+forgot password, invite acceptance and sign-out use Cognito; the setTimeout stubs on those pages run only with
+sample data or LocalDev.
 
 ## Fields the screens use that the contract does not have
 

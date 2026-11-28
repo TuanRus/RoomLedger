@@ -7,11 +7,10 @@ import { DEV_LANDLORD, DEV_TENANT, DevUser } from '../../core/dev/dev-users';
 import { Icon } from '../../shared/ui/icon';
 
 /**
- * Temporary entry point while sign-in (Kiru, Cognito) is not merged: choose which role to preview.
- * Only routed with sample data or in LocalDev (see app.routes.ts), never in the production API build.
+ * Role picker for sample data and LocalDev (pnpm start:local-api): choose which role to preview.
+ * Only routed with sample data or in LocalDev (see app.routes.ts), never in the production build.
  * With pnpm start:local-api it also chooses which sample person (X-Dev-User) the API calls act as; the choice is
  * followed by a full page load, because the stores load once and would keep the previous person's data.
- * Replace with the real login route once auth lands.
  */
 @Component({
   selector: 'app-role-picker-page',
