@@ -42,8 +42,11 @@ public class Function
         var name = attrs.GetValueOrDefault("name", "").Trim();
         var inviteToken = input.Request.ClientMetadata?.GetValueOrDefault("inviteToken");
 
+        // Đo từng bước: Cognito chỉ chờ trigger 5 giây
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         await using var db = FunctionDb.Create();
         var role = await IsValidInviteAsync(db, inviteToken, email) ? UserRole.Tenant : UserRole.Landlord;
+        var inviteMs = sw.ElapsedMilliseconds;
 
         await Cognito.AdminAddUserToGroupAsync(new AdminAddUserToGroupRequest
         {
@@ -51,6 +54,7 @@ public class Function
             Username = input.UserName,
             GroupName = role == UserRole.Tenant ? "tenant" : "landlord",
         });
+        var groupMs = sw.ElapsedMilliseconds - inviteMs;
 
         // ON CONFLICT DO NOTHING: Cognito có thể gọi lại trigger, GET /me cũng có thể đã tạo bù hồ sơ
         var now = DateTimeOffset.UtcNow;
@@ -61,7 +65,8 @@ public class Function
             VALUES ({sub}, {email}, {fullName}, {roleText}, {now}, {now}, {sub}, {sub})
             ON CONFLICT (id) DO NOTHING
             """);
-        context.Logger.LogInformation($"PostConfirmation role={role}");
+        var insertMs = sw.ElapsedMilliseconds - inviteMs - groupMs;
+        context.Logger.LogInformation($"PostConfirmation role={role} inviteMs={inviteMs} groupMs={groupMs} insertMs={insertMs}");
         return input;
     }
 
