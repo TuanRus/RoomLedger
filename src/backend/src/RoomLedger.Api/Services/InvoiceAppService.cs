@@ -152,7 +152,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
             .ToListAsync(ct);
         return Paging.ToPage(rows, take, r => new PageCursor(r.Invoice.CreatedAt, r.Invoice.Id), r => new InvoiceResponse(
             r.Invoice.Id, r.Invoice.TenancyId, r.RoomCode, r.PropertyName, r.TenantName, r.Invoice.Period, r.Invoice.Status,
-            r.Invoice.Total, r.Invoice.SentAt, r.Invoice.PaidAt, r.Invoice.DueDate));
+            r.Invoice.Total, r.Invoice.SentAt, r.Invoice.PaidAt, r.Invoice.DueDate, r.Invoice.PaymentProofAt));
     }
 
     /**
@@ -319,7 +319,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
         await db.Invoices.AsNoTracking().Where(i => i.Id == invoiceId)
             .Select(i => new InvoiceResponse(i.Id, i.TenancyId, i.Tenancy!.Room!.Code, i.Tenancy.Room.Property!.Name,
                 db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
-                i.Period, i.Status, i.Total, i.SentAt, i.PaidAt, i.DueDate))
+                i.Period, i.Status, i.Total, i.SentAt, i.PaidAt, i.DueDate, i.PaymentProofAt))
             .FirstAsync(ct);
 
     private static DisputeResponse ToDisputeResponse(Dispute d) =>

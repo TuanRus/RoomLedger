@@ -35,10 +35,10 @@ public record SkippedRoom(Guid RoomId, string RoomCode, string Reason);
 public record GenerateInvoicesResponse(IReadOnlyList<GeneratedInvoice> Created, IReadOnlyList<SkippedRoom> Skipped);
 
 /**
- * Hóa đơn trong danh sách.
+ * Hóa đơn trong danh sách. paymentProofAt cho biết người thuê đã gửi ảnh chuyển khoản (ảnh chỉ có trong chi tiết hóa đơn).
  *
  * @author Tuấn
- * @version 1.1
+ * @version 1.2
  */
 public record InvoiceResponse(
     Guid InvoiceId,
@@ -51,7 +51,8 @@ public record InvoiceResponse(
     long Total,
     DateTimeOffset? SentAt,
     DateTimeOffset? PaidAt,
-    DateOnly? DueDate);
+    DateOnly? DueDate,
+    DateTimeOffset? PaymentProofAt);
 
 /**
  * Tiền một loại đồng hồ: chỉ số đầu, cuối, mức dùng, đơn giá, thành tiền, ảnh đồng hồ (presigned GET 5 phút).
