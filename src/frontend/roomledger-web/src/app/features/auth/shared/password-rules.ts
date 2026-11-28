@@ -33,6 +33,7 @@ export class PasswordRules {
       { text: 'Ít nhất 8 ký tự', met: c.length },
       { text: 'Có chữ hoa và chữ thường', met: c.mixedCase },
       { text: 'Có ít nhất 1 số', met: c.digit },
+      { text: 'Có ít nhất 1 ký tự đặc biệt, ví dụ ! @ #', met: c.symbol },
     ];
   });
 }

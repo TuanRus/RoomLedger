@@ -7,19 +7,25 @@ export interface PasswordCheck {
   mixedCase: boolean;
   /** Has at least one digit. */
   digit: boolean;
+  /** Has at least one special character (the users pool requires symbols, see AuthStack). */
+  symbol: boolean;
 }
+
+/** The special characters Cognito accepts for "require symbols". */
+const SYMBOL = /[\^$*.[\]{}()?"!@#%&/\\,><':;|_~`=+\- ]/;
 
 export function checkPassword(value: string): PasswordCheck {
   return {
     length: value.length >= 8,
     mixedCase: /\p{Lu}/u.test(value) && /\p{Ll}/u.test(value),
     digit: /\d/.test(value),
+    symbol: SYMBOL.test(value),
   };
 }
 
 export function isStrongPassword(value: string): boolean {
   const c = checkPassword(value);
-  return c.length && c.mixedCase && c.digit;
+  return c.length && c.mixedCase && c.digit && c.symbol;
 }
 
 /** Same rule as the browser's type="email" check, kept simple on purpose. */
