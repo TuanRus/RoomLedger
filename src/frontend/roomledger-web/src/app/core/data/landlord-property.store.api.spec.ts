@@ -43,6 +43,37 @@ describe('LandlordPropertyStore with the API', () => {
     http.verify();
   });
 
+  it('creates the first property, then reloads the property and its rooms', () => {
+    const { store, http } = setup('api');
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [] }));
+    expect(store.missing()).toBe(true);
+
+    const body = { name: 'Nhà trọ Hoa', address: '12 Lê Lợi', electricityRate: 3500, waterRate: 18000, serviceFee: 0 };
+    let created: string | undefined;
+    store.createProperty(body).subscribe((p) => (created = p.propertyId));
+    const post = http.expectOne(`${BASE}/properties`);
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual(body);
+    post.flush(ok({ propertyId: 'p1', ...body, roomCount: 0 }));
+
+    expect(created).toBe('p1');
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [{ propertyId: 'p1', ...body, roomCount: 0 }] }));
+    http.expectOne(`${BASE}/properties/p1/rooms?limit=100`).flush(ok({ items: [] }));
+    expect(store.missing()).toBe(false);
+    expect(store.propertyId()).toBe('p1');
+    http.verify();
+  });
+
+  it('passes the server message when creating the property fails and does not reload', () => {
+    const { store, http } = setup('api');
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [] }));
+    let message = '';
+    store.createProperty({ name: 'x', address: 'y', electricityRate: 1, waterRate: 1 }).subscribe({ error: (e: Error) => (message = e.message) });
+    http.expectOne(`${BASE}/properties`).flush({ success: false, message: 'Tên nhà trọ không hợp lệ', errorCode: 'VALIDATION_ERROR' }, { status: 400, statusText: 'Bad Request' });
+    expect(message).toBe('Tên nhà trọ không hợp lệ');
+    http.verify();
+  });
+
   it('shares one readings request and asks again after invalidation or an error', () => {
     const { store, http } = setup('api');
     http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [{ propertyId: 'p1' }] }));

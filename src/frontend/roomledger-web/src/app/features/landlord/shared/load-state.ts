@@ -1,4 +1,5 @@
 import { Component, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { LandlordPropertyStore } from '../../../core/data/landlord-property.store';
 import { Icon } from '../../../shared/ui/icon';
@@ -9,7 +10,7 @@ import { Icon } from '../../../shared/ui/icon';
  */
 @Component({
   selector: 'app-load-state',
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   template: `
     @if (status() === 'loading' || props.status() === 'loading') {
       <p class="muted" role="status">Đang tải…</p>
@@ -19,8 +20,8 @@ import { Icon } from '../../../shared/ui/icon';
     } @else if (props.error(); as message) {
       <p class="banner warn" role="alert"><app-icon name="i-alert" /><span>{{ message }}</span><button type="button" class="btn sec sm" (click)="props.load()">Thử lại</button></p>
     }
-    @if (props.missing()) {
-      <p class="muted" role="status">Chưa có nhà trọ nào.</p>
+    @if (props.missing() && showMissing()) {
+      <p class="muted" role="status">Chưa có nhà trọ nào. <a routerLink="/landlord/overview">Tạo nhà trọ đầu tiên</a></p>
     }
   `,
 })
@@ -28,6 +29,8 @@ export class LoadState {
   readonly status = input<'idle' | 'loading' | 'ready' | 'error'>('ready');
   readonly error = input<string | null>(null);
   readonly retry = output<void>();
+  /** False where the page itself explains what to do without a property (the overview's create form). */
+  readonly showMissing = input(true);
 
   protected readonly props = inject(LandlordPropertyStore);
 }

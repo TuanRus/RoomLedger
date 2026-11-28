@@ -36,7 +36,7 @@ export function landlordIdentity(): Signal<ShellIdentity> {
     const place = p
       ? { title: p.name ?? '—', sub: store.roomsLoaded() ? `${rooms} · ${store.occupiedCount()} đang thuê` : rooms }
       : store.missing()
-        ? { title: 'Chưa có nhà trọ', sub: '' }
+        ? { title: 'Chưa có nhà trọ', sub: 'Tạo ở Tổng quan' }
         : { title: '—', sub: '' };
     return { place, person: { initials: me.initials(), name: me.me()?.fullName ?? '', role: 'Chủ nhà' } };
   });

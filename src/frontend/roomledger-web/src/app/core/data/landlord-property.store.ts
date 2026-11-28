@@ -7,6 +7,7 @@ import { injectApi } from '../api/api-client';
 import { SAMPLE_PERIOD } from './sample-ledger';
 
 export type PropertyResponse = components['schemas']['PropertyResponse'];
+export type CreatePropertyRequest = components['schemas']['CreatePropertyRequest'];
 export type RoomResponse = components['schemas']['RoomResponse'];
 export type RoomReadingsResponse = components['schemas']['RoomReadingsResponse'];
 
@@ -152,6 +153,16 @@ export class LandlordPropertyStore {
           this.status.set('error');
         },
       });
+  }
+
+  /**
+   * API: creates the landlord's property (POST /properties), then reloads everything the landlord screens read from it.
+   * Errors carry the server's Vietnamese message.
+   */
+  createProperty(request: CreatePropertyRequest): Observable<PropertyResponse> {
+    const api = this.api;
+    if (!api) throw new Error('createProperty needs the API');
+    return api.post<PropertyResponse>('/properties', request).pipe(tap(() => this.load()));
   }
 
   /** Reloads only the rooms (after an invite or a rent change). */
