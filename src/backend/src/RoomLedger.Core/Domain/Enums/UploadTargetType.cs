@@ -13,4 +13,5 @@ public enum UploadTargetType
     TenancyVersion,
     MeterReading,
     PropertyQr,
+    InvoicePayment,
 }

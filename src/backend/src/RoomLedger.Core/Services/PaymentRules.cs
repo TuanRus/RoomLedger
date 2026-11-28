@@ -14,6 +14,7 @@ public static partial class PaymentRules
     public const string DefaultTemplate = "{room} T{month}";
     public const int MaxTemplateLength = 100;
     public const long MaxQrBytes = 2L * 1024 * 1024;
+    public const long MaxPaymentProofBytes = 10L * 1024 * 1024;
 
     private static readonly string[] Placeholders = ["{room}", "{month}", "{year}", "{period}"];
 
