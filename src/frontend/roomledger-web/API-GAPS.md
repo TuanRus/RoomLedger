@@ -17,7 +17,7 @@ Sample data: `src/app/core/data/sample-ledger.ts`. View types: `src/app/core/dat
 
 **Status (2026-11-25):** both stores above call the API when `environment.dataSource` is `'api'`
 (`pnpm start:local-api` against the backend's LocalDev mode, or the production build). Fields below that the API
-does not send yet are left empty in API mode: tenant name, digit crop, 3-period average and history, captured at,
+does not send yet are left empty in API mode: digit crop, 3-period average and history, captured at,
 due date and payment details. Without the 3-period average, bulk approval offers every pending reading at or above
 the previous value. The landlord's first property is used and the review period is last month. Meter approvals are
 sent (`PATCH /meter-readings/{id}` with `{ value, confirm: true }`) only after the 10-second undo window, because a
@@ -39,7 +39,6 @@ sample data or LocalDev.
 
 ### Meter review (`RoomReadingsResponse` / `MeterReadingResponse`)
 
-- **Tenant name** per room: shown under the room code in the review list.
 - **Digit crop URL**: a crop of the digits from the meter photo, shown next to the AI value so the landlord can compare at a glance.
 - **Average usage of the last 3 periods** and **the last 4 periods' usage**: used for the "So với 3 kỳ" column, the abnormal flag and the history strip.
 - **Captured at** (when the landlord took the photo): shown as "bạn chụp 08:14, 01/12/2026".
@@ -51,7 +50,7 @@ sample data or LocalDev.
 
 ### Landlord invoices (LL-05, LL-05b/c/d)
 
-- Tenant name, due date, last reminder time, and a correction record (what changed, from/to, when) on invoices.
+- Due date, last reminder time, and a correction record (what changed, from/to, when) on invoices.
 - Endpoints for reminders, for un-marking a paid invoice, and a period summary (counts, draft total, rooms without an invoice).
 
 ### Disputes (LL-08, TN-11, TN-20 / TD-04)

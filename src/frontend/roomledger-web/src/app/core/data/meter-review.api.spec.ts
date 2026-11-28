@@ -32,8 +32,8 @@ describe('MeterReviewStore with the API', () => {
       success: true,
       message: 'OK',
       data: [
-        { roomId: 'r1', roomCode: 'P.101', electricity: reading('e1', 'ELECTRICITY'), water: reading('w1', 'WATER', { value: 50, aiValue: 50, previousValue: 44 }) },
-        { roomId: 'r2', roomCode: 'P.102', electricity: reading('e2', 'ELECTRICITY', { status: 'NEEDS_REVIEW', needsReview: true, value: null, aiValue: null, reviewReason: 'AI_FAILED' }), water: null },
+        { roomId: 'r1', roomCode: 'P.101', tenantName: 'Nguyễn Văn A', electricity: reading('e1', 'ELECTRICITY'), water: reading('w1', 'WATER', { value: 50, aiValue: 50, previousValue: 44 }) },
+        { roomId: 'r2', roomCode: 'P.102', tenantName: null, electricity: reading('e2', 'ELECTRICITY', { status: 'NEEDS_REVIEW', needsReview: true, value: null, aiValue: null, reviewReason: 'AI_FAILED' }), water: null },
       ],
     });
   });
@@ -51,7 +51,7 @@ describe('MeterReviewStore with the API', () => {
     expect(store.rows().map(stateOf)).toEqual(['pending', 'unrecorded']);
   });
 
-  it('joins the tenant name from the room list', () => {
+  it('takes the tenant name from the readings response', () => {
     expect(store.rows().map((r) => r.tenantName)).toEqual(['Nguyễn Văn A', '']);
   });
 
