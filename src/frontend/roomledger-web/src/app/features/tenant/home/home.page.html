@@ -34,7 +34,7 @@
 <!-- Readings of the current period: numbers and photos only after approval. -->
 <ng-template #readingsCard>
   <div class="row between">
-    <h2 class="h">Chỉ số kỳ {{ readingsPeriod() | period }}</h2>
+    <h2 class="h">Chỉ số tháng {{ readingsPeriod() | period }}</h2>
     @if (readingsApproved()) {
       <app-status-chip review="approved" [text]="approvedOn() ? 'Đã duyệt ' + (approvedOn() | day: 'short') : 'Đã duyệt'" />
     } @else {
@@ -74,7 +74,7 @@
   <h2 class="h prev-h">Hóa đơn trước</h2>
   <ul class="mini">
     @for (h of previous(); track h.invoiceId) {
-      <li><a [routerLink]="['/tenant/invoices', h.invoiceId]"><span>Kỳ {{ h.period | period }} · @if (h.paidAt) { đã thanh toán {{ h.paidAt | day: 'short' }} } @else { chưa thanh toán }</span><b>{{ h.total | vnd }}</b></a></li>
+      <li><a [routerLink]="['/tenant/invoices', h.invoiceId]"><span>Tháng {{ h.period | period }} · @if (h.paidAt) { đã thanh toán {{ h.paidAt | day: 'short' }} } @else { chưa thanh toán }</span><b>{{ h.total | vnd }}</b></a></li>
     }
   </ul>
   }
@@ -84,10 +84,10 @@
 <ng-template #invoiceCard>
   @if (inv) {
     <div class="sheet inv-card">
-      <div class="row between"><span class="small muted">Hóa đơn kỳ {{ inv.period | period }}</span><app-status-chip [invoice]="inv.status" /></div>
+      <div class="row between"><span class="small muted">Hóa đơn tháng {{ inv.period | period }}</span><app-status-chip [invoice]="inv.status" /></div>
       <p class="amount">{{ inv.total | vnd }}</p>
       @if (inv.status === 'PAID') {
-        <p class="small muted">Thanh toán {{ inv.paidAt | day: 'full' }}@if (m === 'pending') { · hóa đơn kỳ {{ readingsPeriod() | period }} có sau khi chủ nhà duyệt chỉ số }</p>
+        <p class="small muted">Thanh toán {{ inv.paidAt | day: 'full' }}@if (m === 'pending') { · hóa đơn tháng {{ readingsPeriod() | period }} có sau khi chủ nhà duyệt chỉ số }</p>
         <a class="btn sec block" [routerLink]="['/tenant/invoices', inv.invoiceId]">Xem hóa đơn</a>
       } @else {
         @if (inv.dueDate) {
@@ -174,7 +174,7 @@
         <span class="ic"><app-icon name="i-bill" /></span>
         <h2 class="h">Chưa có hóa đơn nào</h2>
         @if (next; as n) {
-          <p class="small muted">Hóa đơn đầu tiên đến sau khi chủ nhà ghi chỉ số kỳ {{ n.period | period }} ({{ n.window }}) và duyệt.</p>
+          <p class="small muted">Hóa đơn đầu tiên đến sau khi chủ nhà ghi chỉ số tháng {{ n.period | period }} ({{ n.window }}) và duyệt.</p>
           <button type="button" class="btn sec" [attr.aria-pressed]="notifyInvoice()" (click)="notifyInvoice.set(!notifyInvoice())">
             @if (notifyInvoice()) { <app-icon name="i-check" />Sẽ báo qua email } @else { <app-icon name="i-bell" />Báo tôi khi có hóa đơn }
           </button>
@@ -220,13 +220,13 @@
     <!-- approved (TD-01 / TN-02 after approval) and pending (TN-02) -->
     <div class="head">
       <h1>Chào {{ s.firstName }}</h1>
-      @if (!viewport.isPhone()) { <p class="sub">Phòng {{ s.roomCode }} · kỳ {{ readingsPeriod() | period }}</p> }
+      @if (!viewport.isPhone()) { <p class="sub">Phòng {{ s.roomCode }} · tháng {{ readingsPeriod() | period }}</p> }
     </div>
     @if (!viewport.isPhone()) {
       <div class="home">
         <div class="col">
           @if (inv && inv.status !== 'PAID') {
-            <div class="inv-head"><h2>Hóa đơn kỳ {{ inv.period | period }}</h2><a class="btn" [routerLink]="['/tenant/invoices', inv.invoiceId]">Xem và chuyển khoản</a></div>
+            <div class="inv-head"><h2>Hóa đơn tháng {{ inv.period | period }}</h2><a class="btn" [routerLink]="['/tenant/invoices', inv.invoiceId]">Xem và chuyển khoản</a></div>
             <app-receipt [invoice]="inv" (photo)="openPhoto($event)" />
           } @else {
             <ng-container [ngTemplateOutlet]="invoiceCard" />

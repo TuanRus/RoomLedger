@@ -85,12 +85,12 @@ export class LandlordDisputesPage {
 
   protected title(d: LandlordDispute): string {
     const period = `${d.period.slice(5)}/${d.period.slice(0, 4)}`;
-    if (!d.reading) return `${d.roomCode} · hóa đơn kỳ ${period}`;
-    return `${d.roomCode} · chỉ số ${d.reading.kind === 'ELECTRICITY' ? 'điện' : 'nước'} kỳ ${period}`;
+    if (!d.reading) return `${d.roomCode} · hóa đơn tháng ${period}`;
+    return `${d.roomCode} · chỉ số ${d.reading.kind === 'ELECTRICITY' ? 'điện' : 'nước'} tháng ${period}`;
   }
 
   protected short(d: LandlordDispute): string {
-    if (!d.reading) return `${d.roomCode} · hóa đơn kỳ ${+d.period.slice(5)}`;
+    if (!d.reading) return `${d.roomCode} · hóa đơn tháng ${+d.period.slice(5)}`;
     return `${d.roomCode} · chỉ số ${d.reading.kind === 'ELECTRICITY' ? 'điện' : 'nước'}`;
   }
 

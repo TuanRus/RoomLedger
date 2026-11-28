@@ -18,11 +18,11 @@ type Filter = 'all' | InvoiceGroup;
 
 /** `empty` says what an empty filter means for this landlord, not just that the list is empty. */
 const FILTERS: { id: Filter; label: string; empty: string }[] = [
-  { id: 'all', label: 'Tất cả', empty: 'Chưa có hóa đơn kỳ này. Hóa đơn được tạo khi bạn duyệt chỉ số.' },
+  { id: 'all', label: 'Tất cả', empty: 'Chưa có hóa đơn tháng này. Hóa đơn được tạo khi bạn duyệt chỉ số.' },
   { id: 'draft', label: 'Nháp', empty: 'Đã gửi hết hóa đơn nháp cho người thuê.' },
   { id: 'unpaid', label: 'Chưa thanh toán', empty: 'Không ai còn nợ hóa đơn đã gửi.' },
-  { id: 'paid', label: 'Đã thanh toán', empty: 'Chưa ai trả tiền kỳ này. Chọn hóa đơn rồi bấm "Đánh dấu đã thanh toán" khi nhận được tiền.' },
-  { id: 'overdue', label: 'Quá hạn (kỳ trước)', empty: 'Không có hóa đơn kỳ trước nào còn nợ.' },
+  { id: 'paid', label: 'Đã thanh toán', empty: 'Chưa ai trả tiền tháng này. Chọn hóa đơn rồi bấm "Đánh dấu đã thanh toán" khi nhận được tiền.' },
+  { id: 'overdue', label: 'Quá hạn (tháng trước)', empty: 'Không có hóa đơn tháng trước nào còn nợ.' },
 ];
 
 const INFO_SECONDS = 6;
@@ -128,11 +128,11 @@ export class LandlordInvoicesPage {
     this.filter.set('all');
     if (this.store.sample) {
       const count = this.store.send();
-      if (count > 0) this.showToast(`Đã gửi ${count} hóa đơn kỳ ${this.periodText()}.`);
+      if (count > 0) this.showToast(`Đã gửi ${count} hóa đơn tháng ${this.periodText()}.`);
       return;
     }
     this.store.sendByApi().subscribe((count) => {
-      if (count > 0) this.showToast(`Đã gửi ${count} hóa đơn kỳ ${this.periodText()}.`);
+      if (count > 0) this.showToast(`Đã gửi ${count} hóa đơn tháng ${this.periodText()}.`);
     });
   }
 
@@ -150,7 +150,7 @@ export class LandlordInvoicesPage {
   /** API: creates the draft invoices of the period from the approved readings (POST invoices:generate). */
   protected generate(): void {
     this.store.generate().subscribe({
-      next: (res) => this.showToast(`Đã lập ${res.created?.length ?? 0} hóa đơn nháp kỳ ${this.periodText()}.`),
+      next: (res) => this.showToast(`Đã lập ${res.created?.length ?? 0} hóa đơn nháp tháng ${this.periodText()}.`),
       error: (err: unknown) => this.store.error.set(err instanceof Error ? err.message : 'Chưa lập được hóa đơn nháp.'),
     });
   }

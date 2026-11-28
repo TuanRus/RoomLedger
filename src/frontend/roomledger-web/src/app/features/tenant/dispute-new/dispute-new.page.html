@@ -11,7 +11,7 @@
       <h1>Khiếu nại</h1>
     </div>
   } @else {
-    <div class="top"><div><h1>Gửi khiếu nại</h1><p class="sub">Hóa đơn {{ i.roomCode }} kỳ {{ i.period | period }} · chủ nhà xem lại ảnh gốc và trả lời bạn</p></div></div>
+    <div class="top"><div><h1>Gửi khiếu nại</h1><p class="sub">Hóa đơn {{ i.roomCode }} tháng {{ i.period | period }} · chủ nhà xem lại ảnh gốc và trả lời bạn</p></div></div>
   }
 
   <div class="layout">
@@ -33,13 +33,13 @@
       @if (line(); as l) {
         <div class="sheet meter-row">
           @if (l.photoUrl) {
-            <button type="button" class="ph" (click)="openPhoto()" [attr.aria-label]="'Xem ảnh gốc ' + meterName().toLowerCase() + ' kỳ ' + (i.period | period)">
+            <button type="button" class="ph" (click)="openPhoto()" [attr.aria-label]="'Xem ảnh gốc ' + meterName().toLowerCase() + ' tháng ' + (i.period | period)">
               <img [ngSrc]="l.photoUrl" width="64" height="48" alt="">
               <span class="zoom" aria-hidden="true"><app-icon name="i-search" size="sm" /></span>
             </button>
           }
           <div class="grow">
-            <b>{{ subject() === 'WATER' ? 'Nước' : 'Điện' }} kỳ {{ i.period | period }}</b>
+            <b>{{ subject() === 'WATER' ? 'Nước' : 'Điện' }} tháng {{ i.period | period }}</b>
             <p class="small muted reads">Chủ nhà ghi <app-meter-digits [kind]="kind()" [value]="l.current" size="sm" /> {{ unit() }}@if (l.photoUrl) { · bấm vào ảnh để xem}</p>
           </div>
         </div>
@@ -54,7 +54,7 @@
           @if (vf.touched() && vf.invalid()) {
             <span class="err" id="dn-value-err"><app-icon name="i-alert" size="sm" />{{ vf.errors()[0].message }}</span>
           }
-          <span class="help" id="dn-value-help">Xem đồng hồ trong phòng rồi ghi số bạn thấy. Chủ nhà xem lại ảnh gốc. Kỳ trước: {{ l.previous | num }} {{ unit() }}.</span>
+          <span class="help" id="dn-value-help">Xem đồng hồ trong phòng rồi ghi số bạn thấy. Chủ nhà xem lại ảnh gốc. Tháng trước: {{ l.previous | num }} {{ unit() }}.</span>
         </div>
       } @else if (subject() === 'OTHER') {
         <p class="small muted other">Ví dụ: tiền phòng, phí dịch vụ hoặc hạn thanh toán không đúng với hợp đồng. Ghi rõ bạn thấy gì và số đúng theo bạn.</p>
@@ -101,7 +101,7 @@
     @if (l.photoUrl) {
     <dialog #photoDialog class="photo-dialog" aria-labelledby="dn-photo-title">
       <div class="pd-head">
-        <h2 id="dn-photo-title">{{ meterName() }} · kỳ {{ i.period | period }}</h2>
+        <h2 id="dn-photo-title">{{ meterName() }} · tháng {{ i.period | period }}</h2>
         <button type="button" class="iconbtn" aria-label="Đóng" (click)="closePhoto()"><app-icon name="i-x" /></button>
       </div>
       <img [ngSrc]="l.photoUrl" width="640" height="480" [alt]="'Ảnh gốc ' + meterName().toLowerCase() + ' ' + i.roomCode + ', chủ nhà ghi ' + l.current + ' ' + unit()">

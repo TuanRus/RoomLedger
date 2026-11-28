@@ -37,7 +37,7 @@ const STAGE_ROWS: StageRow[] = [
         <div class="read">
           <span class="chip info"><app-icon name="i-ai" />AI đọc</span>
           <div class="val"><app-meter-digits kind="ELECTRICITY" [value]="1284" size="lg" /><span class="muted">kWh</span></div>
-          <p class="small muted">Điện · P.204 · kỳ 11/2026</p>
+          <p class="small muted">Điện · P.204 · tháng 11/2026</p>
         </div>
       </div>
     </div>
@@ -46,7 +46,7 @@ const STAGE_ROWS: StageRow[] = [
       <div class="step-lbl"><b>2</b>Chủ nhà duyệt cả dãy</div>
       <div class="tablewrap">
         <table class="table">
-          <thead><tr><th scope="col">Phòng</th><th scope="col" class="num prev">Kỳ trước</th><th scope="col" class="num">AI đọc</th><th scope="col" class="num prev">Tiêu thụ</th><th scope="col">Trạng thái</th></tr></thead>
+          <thead><tr><th scope="col">Phòng</th><th scope="col" class="num prev">Tháng trước</th><th scope="col" class="num">AI đọc</th><th scope="col" class="num prev">Tiêu thụ</th><th scope="col">Trạng thái</th></tr></thead>
           <tbody>
             @for (r of rows; track r.room) {
               <tr [class.sel]="r.room === 'P.204'">

@@ -12,8 +12,8 @@ import { StatusChip } from './status-chip';
   imports: [Icon, MeterDigits, StatusChip, VndPipe, NumPipe, PeriodPipe],
   template: `
     @let inv = invoice();
-    <div class="receipt" [attr.aria-label]="'Hóa đơn ' + inv.roomCode + ' kỳ ' + (inv.period | period)">
-      <div class="rh"><span>Hóa đơn · {{ inv.roomCode }}</span><span>Kỳ {{ inv.period | period }}</span></div>
+    <div class="receipt" [attr.aria-label]="'Hóa đơn ' + inv.roomCode + ' tháng ' + (inv.period | period)">
+      <div class="rh"><span>Hóa đơn · {{ inv.roomCode }}</span><span>Tháng {{ inv.period | period }}</span></div>
       <div class="rl"><div>Tiền phòng</div><span>{{ inv.roomRent | vnd }}</span></div>
       @for (line of lines(); track line.kind) {
         <div class="rl">

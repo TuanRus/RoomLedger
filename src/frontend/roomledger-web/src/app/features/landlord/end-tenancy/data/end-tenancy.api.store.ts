@@ -177,7 +177,7 @@ export class EndTenancyApiStore {
     for (const k of KINDS) {
       const phase = this.phases()[k];
       const name = k === 'ELECTRICITY' ? 'điện' : 'nước';
-      if (this.missingPrevious(k)) out.push(`chưa có chỉ số ${name} kỳ trước (nhập chỉ số nhận phòng hoặc chọn thay đồng hồ)`);
+      if (this.missingPrevious(k)) out.push(`chưa có chỉ số ${name} tháng trước (nhập chỉ số nhận phòng hoặc chọn thay đồng hồ)`);
       if (phase === 'approved') continue;
       out.push(phase === 'pending' ? `chỉ số ${name} cuối chưa duyệt` : `còn thiếu chỉ số ${name} cuối`);
     }
@@ -316,7 +316,7 @@ export class EndTenancyApiStore {
     const r = kind === 'ELECTRICITY' ? this.end()?.electricity : this.end()?.water;
     if (!api || !r?.readingId || this.busy()) return;
     if (!meterReplaced && r.previous != null && value < r.previous) {
-      this.actionError.set('Chỉ số cuối không được nhỏ hơn chỉ số kỳ trước.');
+      this.actionError.set('Chỉ số cuối không được nhỏ hơn chỉ số tháng trước.');
       return;
     }
     this.run(api.patch<MeterReadingResponse>(`/meter-readings/${r.readingId}`, meterReplaced ? { value, meterReplaced: true, confirm: true } : { value, confirm: true }), () => {

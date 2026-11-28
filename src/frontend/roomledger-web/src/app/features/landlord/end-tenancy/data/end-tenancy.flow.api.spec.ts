@@ -171,7 +171,7 @@ describe('EndTenancyApiStore', () => {
     store.end.set({ ...END_BODY, electricity: { readingId: 'e1', previous: null, value: 1120, status: 'CONFIRMED' } } as never);
     store.lastRent.set(1);
     expect(store.missingPrevious('ELECTRICITY')).toBe(true);
-    expect(store.blockers()[0]).toContain('chưa có chỉ số điện kỳ trước');
+    expect(store.blockers()[0]).toContain('chưa có chỉ số điện tháng trước');
     store.replacedNow.set({ ELECTRICITY: true });
     expect(store.blockers()).toEqual([]);
   });

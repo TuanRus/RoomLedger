@@ -55,7 +55,7 @@
         <app-icon name="i-check-c" />
         <span><b>Đã gửi lời mời tới {{ s.invite.email }}.</b> Link có hạn {{ inviteHours }} giờ, đến {{ s.invite.expiresAt | stamp }}.@if (s.invite.startDate) { Ngày bắt đầu thuê {{ day(s.invite.startDate) }}. }</span>
       </div>
-      <p class="small muted note">Người thuê xem bản scan hợp đồng và xác nhận trước kỳ thu đầu tiên.</p>
+      <p class="small muted note">Người thuê xem bản scan hợp đồng và xác nhận trước lần thu tiền đầu tiên.</p>
     }
   }
 
@@ -85,7 +85,7 @@
         <p class="banner warn" role="alert"><app-icon name="i-alert" /><span>{{ ie }} <a routerLink="/landlord/contracts">Mở Hợp đồng</a></span></p>
       }
       <button type="submit" class="btn block" [disabled]="inviting()"><app-icon name="i-mail" />{{ inviting() ? 'Đang gửi…' : 'Gửi lời mời' }}</button>
-      <p class="small muted">Người thuê xem bản scan hợp đồng và xác nhận trước kỳ thu đầu tiên.</p>
+      <p class="small muted">Người thuê xem bản scan hợp đồng và xác nhận trước lần thu tiền đầu tiên.</p>
     </form>
   } @else if (room.displayStatus === 'AWAITING_CONFIRM') {
     @if (sent()?.roomId !== room.roomId) {
@@ -99,7 +99,7 @@
       }
     }
   } @else {
-    <h3 class="sec-title">Kỳ {{ store.period() | period }}</h3>
+    <h3 class="sec-title">Tháng {{ store.period() | period }}</h3>
     <p class="small muted reading-line">Chỉ số:
       @if (room.reading) { <app-status-chip [review]="room.reading" /> } @else { — }
     </p>
@@ -130,7 +130,7 @@
       <div class="tablewrap">
         <table class="table">
           <caption class="sr">Danh sách phòng</caption>
-          <thead><tr><th scope="col">Phòng</th><th scope="col">Người thuê</th><th scope="col" class="num">Tiền phòng</th><th scope="col">Hợp đồng</th><th scope="col">Kỳ {{ store.period() | period }}</th><th scope="col"><span class="sr">Thao tác</span></th></tr></thead>
+          <thead><tr><th scope="col">Phòng</th><th scope="col">Người thuê</th><th scope="col" class="num">Tiền phòng</th><th scope="col">Hợp đồng</th><th scope="col">Tháng {{ store.period() | period }}</th><th scope="col"><span class="sr">Thao tác</span></th></tr></thead>
           <tbody>
             @for (room of visibleRooms(); track room.roomId) {
               <tr [class.sel]="selectedId() === room.roomId" (click)="select(room.roomId)">

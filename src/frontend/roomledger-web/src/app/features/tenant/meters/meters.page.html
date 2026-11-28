@@ -26,8 +26,8 @@
 <!-- Viewer body shared by the TD-03 side panel and the TN-03 full-screen view. Approved readings only. -->
 <ng-template #viewer let-r>
   @if (r.photoUrl) {
-    <button type="button" class="viewer" (click)="zoom()" [attr.aria-label]="'Phóng to ảnh gốc ' + kindName().toLowerCase() + ' kỳ ' + (r.period | period)">
-      <img [ngSrc]="r.photoUrl" width="640" height="480" [alt]="'Ảnh gốc ' + (kind === 'ELECTRICITY' ? 'công tơ điện' : 'đồng hồ nước') + ' ' + roomCode() + ' kỳ ' + (r.period | period)">
+    <button type="button" class="viewer" (click)="zoom()" [attr.aria-label]="'Phóng to ảnh gốc ' + kindName().toLowerCase() + ' tháng ' + (r.period | period)">
+      <img [ngSrc]="r.photoUrl" width="640" height="480" [alt]="'Ảnh gốc ' + (kind === 'ELECTRICITY' ? 'công tơ điện' : 'đồng hồ nước') + ' ' + roomCode() + ' tháng ' + (r.period | period)">
       <span class="tag">Ảnh gốc · {{ roomCode() }}</span>
       <span class="zoom" aria-hidden="true"><app-icon name="i-search" /></span>
     </button>
@@ -36,7 +36,7 @@
   }
   <div class="match">
     @if (r.digitCropUrl) {
-      <img class="digits" [ngSrc]="r.digitCropUrl" width="132" height="50" [alt]="'Dãy số cắt từ ảnh kỳ ' + (r.period | period)">
+      <img class="digits" [ngSrc]="r.digitCropUrl" width="132" height="50" [alt]="'Dãy số cắt từ ảnh tháng ' + (r.period | period)">
     }
     <div>
       <span class="small muted">Chỉ số đã ghi</span>
@@ -45,7 +45,7 @@
   </div>
   <dl class="kv">
     @if (r.capturedAt) { <dt>Chủ nhà chụp</dt><dd>{{ r.capturedAt | stamp }}</dd> }
-    <dt>Kỳ trước</dt><dd>{{ r.previousValue | num }} {{ unit() }}</dd>
+    <dt>Tháng trước</dt><dd>{{ r.previousValue | num }} {{ unit() }}</dd>
     <dt>Dùng</dt><dd><b>{{ r.usage | num }} {{ unit() }} × {{ r.rate | vnd }} = {{ r.amount | vnd }}</b></dd>
     <dt>Trạng thái</dt><dd><ng-container [ngTemplateOutlet]="statusOf" [ngTemplateOutletContext]="{ $implicit: r }" /></dd>
   </dl>
@@ -55,7 +55,7 @@
 
 <ng-template #more>
   @if (store.loadingMore()) {
-    <p class="muted small" role="status">Đang tải kỳ cũ…</p>
+    <p class="muted small" role="status">Đang tải tháng cũ…</p>
   } @else if (store.moreError(); as message) {
     <div class="banner warn" role="alert"><app-icon name="i-alert" /><span>{{ message }}</span><button type="button" class="btn sec sm" (click)="store.retryMore()">Thử lại</button></div>
   }
@@ -73,12 +73,12 @@
   <div class="meters">
     <div class="tablewrap">
       <table class="table">
-        <caption class="sr">Chỉ số {{ kindName().toLowerCase() }} phòng {{ roomCode() }} theo kỳ</caption>
-        <thead><tr><th scope="col">Kỳ</th><th scope="col">Ảnh</th><th scope="col" class="num">Chỉ số</th><th scope="col" class="num">Dùng</th><th scope="col">Trạng thái</th></tr></thead>
+        <caption class="sr">Chỉ số {{ kindName().toLowerCase() }} phòng {{ roomCode() }} theo tháng</caption>
+        <thead><tr><th scope="col">Tháng</th><th scope="col">Ảnh</th><th scope="col" class="num">Chỉ số</th><th scope="col" class="num">Dùng</th><th scope="col">Trạng thái</th></tr></thead>
         <tbody>
           @if (next; as n) {
             <tr>
-              <td><b class="per">Kỳ {{ n.period | period }}</b></td>
+              <td><b class="per">Tháng {{ n.period | period }}</b></td>
               <td><span class="thumb none" aria-hidden="true"><app-icon name="i-clock" /></span></td>
               <td class="num muted">—</td><td class="num muted">—</td>
               <td><span class="chip neu"><app-icon name="i-cal" />Ghi {{ n.window }}</span></td>
@@ -87,15 +87,15 @@
           @for (r of rows(); track r.readingId) {
             @if (r.status === 'CONFIRMED') {
               <tr class="pick" [class.sel]="r.readingId === selectedId()" (click)="selectedId.set(r.readingId)">
-                <td><button type="button" class="rowbtn" (click)="selectedId.set(r.readingId)" [attr.aria-pressed]="r.readingId === selectedId()"><b class="per">Kỳ {{ r.period | period }}</b></button></td>
-                <td>@if (r.photoUrl) { <img class="thumb" [ngSrc]="r.photoUrl" width="72" height="54" [alt]="'Ảnh ' + kindName().toLowerCase() + ' kỳ ' + (r.period | period)"> } @else { <span class="thumb none" aria-hidden="true"><app-icon name="i-image" /></span> }</td>
+                <td><button type="button" class="rowbtn" (click)="selectedId.set(r.readingId)" [attr.aria-pressed]="r.readingId === selectedId()"><b class="per">Tháng {{ r.period | period }}</b></button></td>
+                <td>@if (r.photoUrl) { <img class="thumb" [ngSrc]="r.photoUrl" width="72" height="54" [alt]="'Ảnh ' + kindName().toLowerCase() + ' tháng ' + (r.period | period)"> } @else { <span class="thumb none" aria-hidden="true"><app-icon name="i-image" /></span> }</td>
                 <td class="num"><app-meter-digits [kind]="kind" [value]="r.value!" size="sm" /></td>
                 <td class="num">{{ r.usage | num }} {{ unit() }}</td>
                 <td><ng-container [ngTemplateOutlet]="statusOf" [ngTemplateOutletContext]="{ $implicit: r }" /></td>
               </tr>
             } @else {
               <tr>
-                <td><b class="per">Kỳ {{ r.period | period }}</b></td>
+                <td><b class="per">Tháng {{ r.period | period }}</b></td>
                 <td><span class="thumb none" aria-hidden="true"><app-icon name="i-clock" /></span></td>
                 <td class="num muted">—</td><td class="num muted">—</td>
                 <td><ng-container [ngTemplateOutlet]="statusOf" [ngTemplateOutletContext]="{ $implicit: r }" />@if (r.capturedAt) { <span class="who-s">Đã chụp {{ r.capturedAt | day: 'short' }}</span> }</td>
@@ -107,7 +107,7 @@
     </div>
     <aside class="panel side" aria-live="polite">
       @if (selected(); as r) {
-        <h2>{{ kindName() }} · kỳ {{ r.period | period }}</h2>
+        <h2>{{ kindName() }} · tháng {{ r.period | period }}</h2>
         <ng-container [ngTemplateOutlet]="viewer" [ngTemplateOutletContext]="{ $implicit: r }" />
       } @else {
         <p class="muted">Chưa có chỉ số nào được duyệt.</p>
@@ -117,7 +117,7 @@
 } @else if (viewerOpen() && selected(); as r) {
   <div class="m-head">
     <button type="button" class="iconbtn" aria-label="Quay lại danh sách chỉ số" (click)="viewerOpen.set(false)"><app-icon name="i-back" /></button>
-    <h1>{{ kindName() }} · kỳ {{ r.period | period }}</h1>
+    <h1>{{ kindName() }} · tháng {{ r.period | period }}</h1>
   </div>
   <div class="m-viewer">
     <ng-container [ngTemplateOutlet]="viewer" [ngTemplateOutletContext]="{ $implicit: r }" />
@@ -129,21 +129,21 @@
     @if (next; as n) {
       <li class="hrow">
         <span class="ph none" aria-hidden="true"><app-icon name="i-clock" /></span>
-        <span class="grow"><b>Kỳ {{ n.period | period }}</b><span class="small muted">Chủ nhà ghi {{ n.window }}</span></span>
+        <span class="grow"><b>Tháng {{ n.period | period }}</b><span class="small muted">Chủ nhà ghi {{ n.window }}</span></span>
       </li>
     }
     @for (r of rows(); track r.readingId) {
       <li>
         @if (r.status === 'CONFIRMED') {
-          <button type="button" class="hrow" (click)="open(r.readingId)" [attr.aria-label]="'Kỳ ' + (r.period | period) + ', chỉ số ' + r.value + ' ' + unit() + ', dùng ' + r.usage + ' ' + unit() + '. Xem ảnh gốc'">
+          <button type="button" class="hrow" (click)="open(r.readingId)" [attr.aria-label]="'Tháng ' + (r.period | period) + ', chỉ số ' + r.value + ' ' + unit() + ', dùng ' + r.usage + ' ' + unit() + '. Xem ảnh gốc'">
             <span class="ph">@if (r.photoUrl) { <img [ngSrc]="r.photoUrl" width="64" height="48" alt=""> } @else { <app-icon name="i-image" /> }</span>
-            <span class="grow"><b>Kỳ {{ r.period | period }}</b><span class="small muted">Dùng {{ r.usage | num }} {{ unit() }}</span></span>
+            <span class="grow"><b>Tháng {{ r.period | period }}</b><span class="small muted">Dùng {{ r.usage | num }} {{ unit() }}</span></span>
             <span class="v"><app-meter-digits [kind]="kind" [value]="r.value!" size="sm" /><ng-container [ngTemplateOutlet]="statusOf" [ngTemplateOutletContext]="{ $implicit: r }" /></span>
           </button>
         } @else {
           <div class="hrow">
             <span class="ph none" aria-hidden="true"><app-icon name="i-clock" /></span>
-            <span class="grow"><b>Kỳ {{ r.period | period }}</b><span class="small muted">@if (r.capturedAt) { Đã chụp {{ r.capturedAt | day: 'short' }} · }chờ duyệt</span></span>
+            <span class="grow"><b>Tháng {{ r.period | period }}</b><span class="small muted">@if (r.capturedAt) { Đã chụp {{ r.capturedAt | day: 'short' }} · }chờ duyệt</span></span>
             <span class="v"><ng-container [ngTemplateOutlet]="statusOf" [ngTemplateOutletContext]="{ $implicit: r }" /></span>
           </div>
         }
@@ -152,14 +152,14 @@
       <li class="hrow muted">Chưa có chỉ số nào được duyệt.</li>
     }
   </ul>
-  <p class="small muted hint">Chạm vào một kỳ để xem ảnh gốc. Chỉ chủ nhà chụp và ghi chỉ số; bạn xem được mọi ảnh và khiếu nại nếu thấy sai.</p>
+  <p class="small muted hint">Chạm vào một tháng để xem ảnh gốc. Chỉ chủ nhà chụp và ghi chỉ số; bạn xem được mọi ảnh và khiếu nại nếu thấy sai.</p>
 }
 
 <dialog #zoomDialog class="zoom-dialog" (close)="zoomed.set(false)" aria-label="Ảnh gốc phóng to">
   @if (zoomed() && selected(); as r) {
    @if (r.photoUrl) {
     <div class="zd-head">
-      <h2>{{ kindName() }} · kỳ {{ r.period | period }}</h2>
+      <h2>{{ kindName() }} · tháng {{ r.period | period }}</h2>
       <button type="button" class="iconbtn" aria-label="Đóng" (click)="closeZoom()"><app-icon name="i-x" /></button>
     </div>
     <img [ngSrc]="r.photoUrl" width="1280" height="960" [alt]="'Ảnh gốc phóng to, chỉ số đã ghi ' + r.value + ' ' + unit()">

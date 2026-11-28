@@ -18,7 +18,7 @@
 
 <ng-template #more>
   @if (store.loadingMore()) {
-    <p class="muted small" role="status">Đang tải kỳ cũ…</p>
+    <p class="muted small" role="status">Đang tải tháng cũ…</p>
   } @else if (store.moreError(); as message) {
     <div class="banner warn" role="alert"><app-icon name="i-alert" /><span>{{ message }}</span><button type="button" class="btn sec sm" (click)="store.retryMore()">Thử lại</button></div>
   }
@@ -41,7 +41,7 @@
           @for (d of disputes(); track d.disputeId) {
             <li>
               <a class="list-item" [class.on]="d === sel" [routerLink]="[]" [queryParams]="{ id: d.disputeId }" [attr.aria-current]="d === sel ? 'true' : null">
-                <div class="grow"><b>{{ subjectLabel(d.subject) }} · kỳ {{ d.period | period }}</b><p class="small muted">{{ dateRange(d) }}</p></div>
+                <div class="grow"><b>{{ subjectLabel(d.subject) }} · tháng {{ d.period | period }}</b><p class="small muted">{{ dateRange(d) }}</p></div>
                 <app-dispute-chip [dispute]="d" />
               </a>
             </li>
@@ -62,7 +62,7 @@
   } @else if (sel) {
     <div class="m-head">
       <a class="iconbtn" routerLink="/tenant/disputes" aria-label="Về danh sách khiếu nại"><app-icon name="i-back" /></a>
-      <h1>Khiếu nại · {{ subjectLabel(sel.subject).toLowerCase() }} kỳ {{ sel.period | period }}</h1>
+      <h1>Khiếu nại · {{ subjectLabel(sel.subject).toLowerCase() }} tháng {{ sel.period | period }}</h1>
     </div>
     <ng-container [ngTemplateOutlet]="sentBanner" />
     <app-dispute-detail [dispute]="sel" [compact]="true" (photo)="openPhoto($event)" />
@@ -74,7 +74,7 @@
         @for (d of disputes(); track d.disputeId) {
           <li>
             <a class="list-item" [routerLink]="[]" [queryParams]="{ id: d.disputeId }">
-              <div class="grow"><b>{{ subjectLabel(d.subject) }} · kỳ {{ d.period | period }}</b><p class="small muted">{{ dateRange(d) }}</p><app-dispute-chip [dispute]="d" /></div>
+              <div class="grow"><b>{{ subjectLabel(d.subject) }} · tháng {{ d.period | period }}</b><p class="small muted">{{ dateRange(d) }}</p><app-dispute-chip [dispute]="d" /></div>
               <app-icon name="i-chev" />
             </a>
           </li>
@@ -99,7 +99,7 @@
 <dialog #photoDialog class="photo-dialog" (close)="photoOf.set(null)" aria-labelledby="dp-title">
   @if (photoOf(); as p) {
     <div class="pd-head">
-      <h2 id="dp-title">{{ p.subject === 'WATER' ? 'Đồng hồ nước' : 'Công tơ điện' }} · kỳ {{ p.period | period }}</h2>
+      <h2 id="dp-title">{{ p.subject === 'WATER' ? 'Đồng hồ nước' : 'Công tơ điện' }} · tháng {{ p.period | period }}</h2>
       <button type="button" class="iconbtn" aria-label="Đóng" (click)="closePhoto()"><app-icon name="i-x" /></button>
     </div>
     <img [ngSrc]="p.photoUrl!" width="640" height="480" [alt]="'Ảnh gốc ' + (p.subject === 'WATER' ? 'đồng hồ nước' : 'công tơ điện') + (p.recordedValue != null ? ', chủ nhà ghi ' + p.recordedValue + ' ' + photoUnit() : '')">

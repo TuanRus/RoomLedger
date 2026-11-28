@@ -16,11 +16,11 @@ type Filter = 'all' | ReviewState;
 
 /** `empty` says what an empty filter means for this period, not just that the list is empty. */
 const FILTERS: { id: Filter; label: string; empty: string }[] = [
-  { id: 'all', label: 'Tất cả', empty: 'Chưa có phòng nào trong kỳ này.' },
+  { id: 'all', label: 'Tất cả', empty: 'Chưa có phòng nào trong tháng này.' },
   { id: 'pending', label: 'Chờ duyệt', empty: 'Không còn chỉ số bình thường chờ duyệt.' },
-  { id: 'abnormal', label: 'Bất thường', empty: 'Không có chỉ số bất thường kỳ này.' },
-  { id: 'unreadable', label: 'Không đọc được', empty: 'AI đọc được số trên mọi ảnh kỳ này.' },
-  { id: 'unrecorded', label: 'Chưa ghi', empty: 'Đã ghi đủ mọi phòng kỳ này.' },
+  { id: 'abnormal', label: 'Bất thường', empty: 'Không có chỉ số bất thường tháng này.' },
+  { id: 'unreadable', label: 'Không đọc được', empty: 'AI đọc được số trên mọi ảnh tháng này.' },
+  { id: 'unrecorded', label: 'Chưa ghi', empty: 'Đã ghi đủ mọi phòng tháng này.' },
   { id: 'approved', label: 'Đã duyệt', empty: 'Chưa duyệt chỉ số nào. Bắt đầu từ phòng đầu danh sách.' },
 ];
 

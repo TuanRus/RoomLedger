@@ -41,7 +41,7 @@ export class DisputeDetail {
 
   protected readonly view = computed(() => viewOf(this.dispute()));
   protected readonly unit = computed(() => unitOf(this.dispute().subject));
-  protected readonly title = computed(() => `${subjectLabel(this.dispute().subject)} · kỳ`);
+  protected readonly title = computed(() => `${subjectLabel(this.dispute().subject)} · tháng`);
   protected readonly dateLabel = computed(() => dmy(this.dispute().resolvedAt ?? this.dispute().createdAt));
   protected readonly shortStamp = shortStamp;
 

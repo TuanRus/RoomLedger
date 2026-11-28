@@ -52,7 +52,7 @@
         <p class="muted small no-photo">Chưa có ảnh gốc của chỉ số này.</p>
       }
       <dl class="kv">
-        <dt>Kỳ trước</dt><dd>{{ r.previous | num }} {{ unit(d) }}</dd>
+        <dt>Tháng trước</dt><dd>{{ r.previous | num }} {{ unit(d) }}</dd>
         <dt>AI đọc</dt><dd>@if (r.aiValue != null) { <app-meter-digits [kind]="r.kind" [value]="r.aiValue" size="sm" /> } @else { — }</dd>
         <dt>Đã duyệt</dt><dd>@if (r.approved != null) { {{ r.approved | num }} {{ unit(d) }}@if (r.approvedAt) { · {{ r.approvedAt | day }} } } @else { — }</dd>
         <dt>Người thuê báo</dt><dd>@if (r.tenantValue != null) { <app-meter-digits [kind]="r.kind" [value]="r.tenantValue" size="sm" /> } @else { — }</dd>
@@ -83,7 +83,7 @@
               <span class="unit">{{ unit(d) }}</span>
             </div>
             @if (valueError()) {
-              <span class="err" [id]="'dp-vh-' + d.disputeId">Chỉ số không được nhỏ hơn kỳ trước ({{ r.previous | num }} {{ unit(d) }}).</span>
+              <span class="err" [id]="'dp-vh-' + d.disputeId">Chỉ số không được nhỏ hơn tháng trước ({{ r.previous | num }} {{ unit(d) }}).</span>
             } @else {
               <span class="help" [id]="'dp-vh-' + d.disputeId">
                 @if (recalc(); as t) { Hóa đơn {{ d.roomCode }} được tính lại: {{ t.before | vnd }} → {{ t.after | vnd }} } @else { Hóa đơn được tính lại theo chỉ số mới. }

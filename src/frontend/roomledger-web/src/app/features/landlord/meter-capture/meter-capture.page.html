@@ -38,7 +38,7 @@
   } @else {
     <div class="empty-m list">
       <span class="ic"><app-icon name="i-check" /></span>
-      <b>{{ !store.total() ? 'Chưa có phòng nào trong kỳ này' : filter() === 'todo' ? 'Đã ghi đủ ' + store.total() + ' phòng' : 'Không có phòng nào' }}</b>
+      <b>{{ !store.total() ? 'Chưa có phòng nào trong tháng này' : filter() === 'todo' ? 'Đã ghi đủ ' + store.total() + ' phòng' : 'Không có phòng nào' }}</b>
       <span class="small muted">{{ !store.total() ? 'Phòng có người thuê sẽ hiện ở đây.' : filter() === 'todo' ? 'Vào Duyệt chỉ số để kiểm tra số AI đọc trước khi tạo hóa đơn.' : 'Danh sách này đang trống.' }}</span>
     </div>
   }
@@ -60,7 +60,7 @@
   <div class="phone" [inert]="!!store.active()">
     <div class="ptop">
       <h1>Ghi chỉ số</h1>
-      <span class="chip neu"><app-icon name="i-cal" />Kỳ {{ store.period() | period }}</span>
+      <span class="chip neu"><app-icon name="i-cal" />Tháng {{ store.period() | period }}</span>
     </div>
     @if (showQueue()) { <app-offline-queue /> }
     <ng-container [ngTemplateOutlet]="progress" />
@@ -77,7 +77,7 @@
   <div class="top">
     <div>
       <h1>Ghi chỉ số</h1>
-      <p class="sub">Kỳ {{ store.period() | period }}@if (roundDate) { · lượt chụp {{ roundDate }} }</p>
+      <p class="sub">Tháng {{ store.period() | period }}@if (roundDate) { · lượt chụp {{ roundDate }} }</p>
     </div>
     <div class="acts"><ng-container [ngTemplateOutlet]="demo" /></div>
   </div>

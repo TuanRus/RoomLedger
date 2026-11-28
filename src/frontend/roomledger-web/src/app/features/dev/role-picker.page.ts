@@ -41,7 +41,7 @@ export class RolePickerPage {
   protected readonly landlordPath = '/landlord/overview';
   protected readonly tenantPath = '/tenant/home';
   /** Sample names only with sample data; LocalDev shows the seeded people; no other build routes this page. */
-  protected readonly landlordLabel = environment.localDev ? DEV_LANDLORD.name : environment.dataSource === 'sample' ? 'Nhà trọ Cô Lan · kỳ 11/2026' : '';
+  protected readonly landlordLabel = environment.localDev ? DEV_LANDLORD.name : environment.dataSource === 'sample' ? 'Nhà trọ Cô Lan · tháng 11/2026' : '';
   protected readonly tenantLabel = environment.localDev ? DEV_TENANT.name : environment.dataSource === 'sample' ? 'Trần Minh Anh · P.204' : '';
   /** LocalDev: the API call headers act as the person picked here (see DevSession). Harmless with sample data. */
   private readonly session = inject(DevSession);

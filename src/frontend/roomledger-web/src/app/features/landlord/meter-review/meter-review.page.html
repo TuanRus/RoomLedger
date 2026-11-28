@@ -22,10 +22,10 @@
   <details class="rl-why">
     <summary><app-icon name="i-info" size="sm" />Cách RoomLedger kiểm tra chỉ số</summary>
     <ul>
-      <li><b>Bình thường</b>: tiêu thụ lệch không quá ±10% so với trung bình 3 kỳ gần nhất. Được chọn sẵn để bạn duyệt cùng lúc.</li>
+      <li><b>Bình thường</b>: tiêu thụ lệch không quá ±10% so với trung bình 3 tháng gần nhất. Được chọn sẵn để bạn duyệt cùng lúc.</li>
       <li><b>Lệch 10–50%</b>: vẫn chờ duyệt nhưng không chọn sẵn. Mở từng phòng để xem ảnh.</li>
       <li><b>Bất thường</b>: lệch hơn 50%. Chỉ duyệt được sau khi bạn đánh dấu đã đối chiếu với ảnh.</li>
-      <li><b>Thấp hơn kỳ trước</b>: không duyệt được. Thường là AI đọc nhầm một chữ số, hoặc cần chụp lại.</li>
+      <li><b>Thấp hơn tháng trước</b>: không duyệt được. Thường là AI đọc nhầm một chữ số, hoặc cần chụp lại.</li>
       <li><b>Độ chắc chắn của AI</b>: AI tin số mình đọc đến mức nào. Số càng thấp càng nên nhìn kỹ ảnh.</li>
       <li><b>Ảnh gốc</b>: lưu nguyên bản, không ai sửa được sau khi tải lên, kể cả bạn. Người thuê xem đúng ảnh này trong hóa đơn.</li>
     </ul>
@@ -67,17 +67,17 @@
         </span>
         <span class="usage-line" [id]="'u-' + row.roomId" aria-live="polite">
           @if (c?.problem === 'below-previous') {
-            <span class="err"><app-icon name="i-alert" size="sm" />Thấp hơn kỳ trước ({{ r.previousValue | num }}). Kiểm tra lại số trên ảnh.</span>
+            <span class="err"><app-icon name="i-alert" size="sm" />Thấp hơn tháng trước ({{ r.previousValue | num }}). Kiểm tra lại số trên ảnh.</span>
           } @else if (c?.usage != null) {
             Tiêu thụ <b>{{ c!.usage | num }} {{ unit() }}</b>
-            @if (row.averageUsage > 0) { · <span [class.delta-up]="c!.problem === 'abnormal'">{{ formatDelta(c!.delta) }}</span> so với trung bình 3 kỳ ({{ row.averageUsage | num }} {{ unit() }}) }
+            @if (row.averageUsage > 0) { · <span [class.delta-up]="c!.problem === 'abnormal'">{{ formatDelta(c!.delta) }}</span> so với trung bình 3 tháng ({{ row.averageUsage | num }} {{ unit() }}) }
           }
         </span>
       </div>
     }
     @if (row.history.length) {
     <div class="hist-wrap">
-      <span class="small muted">Tiêu thụ 4 kỳ gần nhất ({{ unit() }})</span>
+      <span class="small muted">Tiêu thụ 4 tháng gần nhất ({{ unit() }})</span>
       <div class="hist">
         @for (h of row.history; track h.period; let last = $last) {
           <div [class.now]="last && (stateOf(row) === 'abnormal' || !!c?.problem)">T{{ +h.period.slice(5) }}<b>{{ last ? ((stateOf(row) === 'approved' ? usageOf(row) : c?.usage) | num) : (h.usage | num) }}</b></div>
@@ -87,7 +87,7 @@
     }
     @if (stateOf(row) === 'abnormal') {
       @if (row.averageUsage > 0) {
-        <div class="banner warn"><app-icon name="i-alert" /><span>Tăng {{ percent(row) }} so với trung bình 3 kỳ ({{ row.averageUsage | num }} {{ unit() }}). Kiểm tra số trên ảnh trước khi duyệt.</span></div>
+        <div class="banner warn"><app-icon name="i-alert" /><span>Tăng {{ percent(row) }} so với trung bình 3 tháng ({{ row.averageUsage | num }} {{ unit() }}). Kiểm tra số trên ảnh trước khi duyệt.</span></div>
       } @else {
         <div class="banner warn"><app-icon name="i-alert" /><span>Chỉ số này được đánh dấu cần kiểm tra. Đối chiếu số trên ảnh trước khi duyệt.</span></div>
       }
@@ -111,7 +111,7 @@
   } @else {
     <div class="empty-state">
       <app-icon name="i-camera" />
-      <p>Chưa có ảnh kỳ {{ store.period() | period }}. Chụp đồng hồ trên điện thoại khi đi ghi chỉ số.</p>
+      <p>Chưa có ảnh tháng {{ store.period() | period }}. Chụp đồng hồ trên điện thoại khi đi ghi chỉ số.</p>
     </div>
   }
 </ng-template>
@@ -119,7 +119,7 @@
 <app-load-state [status]="store.status()" [error]="store.error()" (retry)="store.load()" />
 @if (!viewport.isPhone()) {
   <div class="top">
-    <div><h1>Duyệt chỉ số</h1><p class="sub">Kỳ {{ store.period() | period }} · đã duyệt {{ counts.approved }}/{{ store.rows().length }} phòng · <b class="ink">{{ attention() }} chỉ số {{ kind === 'ELECTRICITY' ? 'điện' : 'nước' }} cần xử lý</b> · {{ counts.unrecorded }} chưa ghi</p></div>
+    <div><h1>Duyệt chỉ số</h1><p class="sub">Tháng {{ store.period() | period }} · đã duyệt {{ counts.approved }}/{{ store.rows().length }} phòng · <b class="ink">{{ attention() }} chỉ số {{ kind === 'ELECTRICITY' ? 'điện' : 'nước' }} cần xử lý</b> · {{ counts.unrecorded }} chưa ghi</p></div>
     <div class="acts"><ng-container [ngTemplateOutlet]="kindSwitch" /></div>
   </div>
   <div class="split review">
@@ -127,15 +127,15 @@
       <ng-container [ngTemplateOutlet]="filterPills" />
       @if (checked().size > 0) {
         <div class="bulk" role="region" aria-label="Duyệt hàng loạt">
-          <span>Đã chọn <b>{{ checked().size }}</b> chỉ số chờ duyệt trong khoảng ±10% so với 3 kỳ. Bất thường và không đọc được thì xem từng phòng.</span>
+          <span>Đã chọn <b>{{ checked().size }}</b> chỉ số chờ duyệt trong khoảng ±10% so với 3 tháng. Bất thường và không đọc được thì xem từng phòng.</span>
           <button type="button" class="btn ghost sm" (click)="clearChecked()">Bỏ chọn</button>
           <button type="button" class="btn sm" (click)="approveChecked()"><app-icon name="i-check" size="sm" />Duyệt {{ checked().size }} chỉ số</button>
         </div>
       }
       <div class="tablewrap">
         <table class="table">
-          <caption class="sr">Chỉ số {{ kind === 'ELECTRICITY' ? 'điện' : 'nước' }} kỳ {{ store.period() | period }}</caption>
-          <thead><tr><th scope="col"><span class="sr">Chọn</span></th><th scope="col">Phòng</th><th scope="col">Số trên ảnh</th><th scope="col" class="num">Kỳ trước</th><th scope="col" class="num">AI đọc</th><th scope="col" class="num">Tiêu thụ</th><th scope="col" class="num">So với 3 kỳ</th><th scope="col">Trạng thái</th></tr></thead>
+          <caption class="sr">Chỉ số {{ kind === 'ELECTRICITY' ? 'điện' : 'nước' }} tháng {{ store.period() | period }}</caption>
+          <thead><tr><th scope="col"><span class="sr">Chọn</span></th><th scope="col">Phòng</th><th scope="col">Số trên ảnh</th><th scope="col" class="num">Tháng trước</th><th scope="col" class="num">AI đọc</th><th scope="col" class="num">Tiêu thụ</th><th scope="col" class="num">So với 3 tháng</th><th scope="col">Trạng thái</th></tr></thead>
           <tbody>
             @for (row of visibleRows(); track row.roomId) {
               @let r = row.reading;
@@ -185,7 +185,7 @@
       <ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: row }" />
     </section>
   } @else {
-    <div class="m-head"><h1>Duyệt chỉ số</h1><span class="muted small">Kỳ {{ store.period() | period }} · đã duyệt {{ counts.approved }}/{{ store.rows().length }}</span></div>
+    <div class="m-head"><h1>Duyệt chỉ số</h1><span class="muted small">Tháng {{ store.period() | period }} · đã duyệt {{ counts.approved }}/{{ store.rows().length }}</span></div>
     <ng-container [ngTemplateOutlet]="kindSwitch" />
     <div class="m-pills"><ng-container [ngTemplateOutlet]="filterPills" /></div>
     <ul class="list m-list">
