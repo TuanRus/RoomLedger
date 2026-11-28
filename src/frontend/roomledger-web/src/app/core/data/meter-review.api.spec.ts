@@ -20,7 +20,7 @@ describe('MeterReviewStore with the API', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 25));
+    vi.setSystemTime(new Date(2026, 10, 15));
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DATA_SOURCE, useValue: 'api' }, { provide: API_BASE_URL, useValue: BASE }],
     });
@@ -186,8 +186,10 @@ describe('MeterReviewStore with the API', () => {
 });
 
 describe('reviewPeriod', () => {
-  it('is the month before today', () => {
+  it('is last month until the 24th and this month from the 25th', () => {
     expect(reviewPeriod(new Date(2026, 11, 2))).toBe('2026-11');
     expect(reviewPeriod(new Date(2027, 0, 2))).toBe('2026-12');
+    expect(reviewPeriod(new Date(2026, 10, 28))).toBe('2026-11');
+    expect(reviewPeriod(new Date(2026, 10, 24))).toBe('2026-10');
   });
 });

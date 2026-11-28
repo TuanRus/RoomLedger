@@ -26,7 +26,7 @@ describe('LandlordDisputesStore with the API', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 25));
+    vi.setSystemTime(new Date(2026, 10, 15));
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DATA_SOURCE, useValue: 'api' }, { provide: API_BASE_URL, useValue: BASE }],
     });

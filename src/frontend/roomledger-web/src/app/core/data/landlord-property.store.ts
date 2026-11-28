@@ -12,11 +12,19 @@ export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
 export type RoomResponse = components['schemas']['RoomResponse'];
 export type RoomReadingsResponse = components['schemas']['RoomReadingsResponse'];
 
-/** The period the landlord reviews today: meters are read on the 1st–3rd for the month before. "2026-12-02" -> "2026-11". */
+/** From this day of the month the landlord is about to record the current month, so the app shows it. */
+export const CURRENT_MONTH_FROM_DAY = 25;
+
+/**
+ * The period the landlord works on today. Meters are read on the 1st–3rd for the month before, so until the 24th
+ * that is last month; from the 25th the landlord is getting ready to record this month's readings, so it is this month.
+ * "2026-12-02" -> "2026-11", "2026-11-28" -> "2026-11", "2026-11-24" -> "2026-10", "2027-01-02" -> "2026-12".
+ */
 export function reviewPeriod(today: Date): string {
   const y = today.getFullYear();
-  const m = today.getMonth(); // 0-based, so this is already last month's 1-based number
-  return m === 0 ? `${y - 1}-12` : `${y}-${String(m).padStart(2, '0')}`;
+  const m = today.getMonth() + 1;
+  if (today.getDate() >= CURRENT_MONTH_FROM_DAY) return `${y}-${String(m).padStart(2, '0')}`;
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
 /** "2026-11" -> "2026-10"; "2026-01" -> "2025-12". */
@@ -35,7 +43,7 @@ export class LandlordPropertyStore {
   /** True with sample data: demo controls and sample values may show. */
   readonly sample = !this.api;
 
-  /** The period the landlord works on (invoices, capture, review): last month, or the sample period. */
+  /** The period the landlord works on (invoices, capture, review): see reviewPeriod, or the sample period. */
   readonly period = signal(this.api ? reviewPeriod(new Date()) : SAMPLE_PERIOD);
 
   readonly property = signal<PropertyResponse | null>(null);

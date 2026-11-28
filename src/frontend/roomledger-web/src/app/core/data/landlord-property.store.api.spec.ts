@@ -10,7 +10,7 @@ const ok = (data: unknown) => ({ success: true, message: 'OK', data });
 
 function setup(source: 'sample' | 'api') {
   vi.useFakeTimers();
-  vi.setSystemTime(new Date(2026, 10, 25));
+  vi.setSystemTime(new Date(2026, 10, 15));
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DATA_SOURCE, useValue: source }, { provide: API_BASE_URL, useValue: BASE }],
   });
@@ -169,9 +169,14 @@ describe('LandlordPropertyStore with sample data', () => {
 });
 
 describe('periods', () => {
-  it('reviews the month before today and counts back over a year end', () => {
+  it('reviews last month until the 24th, this month from the 25th, and counts back over a year end', () => {
     expect(reviewPeriod(new Date(2026, 11, 2))).toBe('2026-11');
     expect(reviewPeriod(new Date(2027, 0, 2))).toBe('2026-12');
+    expect(reviewPeriod(new Date(2026, 10, 24))).toBe('2026-10');
+    expect(reviewPeriod(new Date(2026, 10, 25))).toBe('2026-11');
+    expect(reviewPeriod(new Date(2026, 10, 28))).toBe('2026-11');
+    expect(reviewPeriod(new Date(2026, 11, 31))).toBe('2026-12');
+    expect(reviewPeriod(new Date(2027, 0, 24))).toBe('2026-12');
     expect(periodBefore('2026-11')).toBe('2026-10');
     expect(periodBefore('2026-01')).toBe('2025-12');
   });
