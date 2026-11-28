@@ -92,11 +92,18 @@ export class AuthService {
     }
   }
 
-  /** Confirms the account with the emailed code, then signs in when the password is still in memory. */
-  async confirmSignUp(email: string, code: string): Promise<SignInResult | null> {
+  /**
+   * Confirms the account with the emailed code, then signs in when the password is still in memory.
+   * inviteToken goes to the post-confirmation Lambda as clientMetadata: without it the account is put in "landlord".
+   */
+  async confirmSignUp(email: string, code: string, inviteToken?: string): Promise<SignInResult | null> {
     const username = email.trim().toLowerCase();
     try {
-      await confirmSignUp({ username, confirmationCode: code });
+      await confirmSignUp({
+        username,
+        confirmationCode: code,
+        options: inviteToken ? { clientMetadata: { inviteToken } } : undefined,
+      });
     } catch (err) {
       throw toAuthError(err);
     }
