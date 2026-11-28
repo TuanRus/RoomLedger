@@ -6,6 +6,7 @@
 @let d = decision();
 
 <ng-template #scan>
+<div class="scan-col">
   @if (c.scanUrl) {
     <button type="button" class="scan" (click)="openScan()" aria-label="Phóng to trang 1 bản scan hợp đồng">
       @if (store.sample) {
@@ -15,6 +16,11 @@
       }
       <span class="tag">{{ store.sample ? 'Trang 1/' + c.pages : c.pages + ' tệp' }} · bấm để phóng to</span>
     </button>
+  }
+  @if (!viewport.isPhone()) {
+    @for (f of pdfs(); track f.url) {
+      <iframe class="pdf" [src]="f.embed" [title]="'Bản scan hợp đồng ' + c.roomCode + ' (' + f.name + ')'"></iframe>
+    }
   }
   @if (docs().length) {
     <ul class="files" aria-label="Các tệp bản scan hợp đồng">
@@ -31,6 +37,7 @@
   @if (!c.scanUrl && !docs().length) {
     <p class="small muted">Chưa có bản scan để xem trực tiếp.</p>
   }
+</div>
 </ng-template>
 
 <ng-template #terms>
