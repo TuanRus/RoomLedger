@@ -1064,6 +1064,7 @@ components:
         sentAt: { type: string, format: date-time, nullable: true }
         paidAt: { type: string, format: date-time, nullable: true }
         dueDate: { type: string, format: date, nullable: true, description: "Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ" }
+        paymentProofAt: { type: string, format: date-time, nullable: true, description: "Lúc người thuê gửi ảnh chuyển khoản; null khi chưa có. Ảnh nằm trong chi tiết hóa đơn" }
     UtilityLine:
       type: object
       properties:

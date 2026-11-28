@@ -3072,6 +3072,11 @@ export interface components {
              * @description Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ
              */
             dueDate?: string | null;
+            /**
+             * Format: date-time
+             * @description Lúc người thuê gửi ảnh chuyển khoản; null khi chưa có. Ảnh nằm trong chi tiết hóa đơn
+             */
+            paymentProofAt?: string | null;
         };
         UtilityLine: {
             /** Format: uuid */
