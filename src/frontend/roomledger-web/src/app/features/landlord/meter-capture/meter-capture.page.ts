@@ -55,6 +55,10 @@ export class MeterCapturePage implements OnInit {
     return p === 'read' || p === 'unreadable';
   });
 
+  protected selectPeriod(event: Event): void {
+    this.store.selectPeriod((event.target as HTMLSelectElement).value);
+  }
+
   /** Room whose row gets focus back when the capture step closes. */
   private lastRoomId: string | null = null;
 

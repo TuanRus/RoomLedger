@@ -74,6 +74,24 @@ describe('LandlordPropertyStore with the API', () => {
     http.verify();
   });
 
+  it('switches to an earlier month and reads that month\'s readings; months outside the list are ignored', () => {
+    const { store, http } = setup('api');
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [{ propertyId: 'p1' }] }));
+    http.expectOne(`${BASE}/properties/p1/rooms?limit=100`).flush(ok({ items: [] }));
+    expect(store.periodChoices()).toEqual(['2026-10', '2026-09', '2026-08', '2026-07', '2026-06', '2026-05']);
+
+    const revision = store.readingsRevision();
+    store.selectPeriod('2026-09');
+    expect(store.period()).toBe('2026-09');
+    expect(store.readingsRevision()).toBe(revision + 1);
+    store.loadedReadings().subscribe();
+    http.expectOne(`${BASE}/properties/p1/meter-readings?period=2026-09`).flush(ok([]));
+
+    store.selectPeriod('2025-01');
+    expect(store.period()).toBe('2026-09');
+    http.verify();
+  });
+
   it('shares one readings request and asks again after invalidation or an error', () => {
     const { store, http } = setup('api');
     http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [{ propertyId: 'p1' }] }));

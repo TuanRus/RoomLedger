@@ -117,6 +117,9 @@ export class MeterCaptureStore {
   /** True with sample data: the demo controls ("Dùng ảnh mẫu", "Giả lập mất mạng") may show. */
   readonly sample = !this.api;
   readonly period = this.property.period.asReadonly();
+  readonly periodChoices = this.property.periodChoices;
+  /** True while a photo is still uploading: switching month then would mix two months in one round. */
+  readonly busyUploading = computed(() => this.jobs().some((j) => j.phase === 'uploading'));
   /** 'idle' before the first load; sample data is always 'ready'. */
   readonly status = signal<'idle' | 'loading' | 'ready' | 'error'>(this.api ? 'idle' : 'ready');
   readonly error = signal<string | null>(null);
@@ -202,6 +205,14 @@ export class MeterCaptureStore {
   private fetchReadings(propertyId: string) {
     this.property.invalidateReadings(false);
     return this.api!.get<RoomReadingsResponse[]>(`/properties/${propertyId}/meter-readings`, { period: this.period() });
+  }
+
+  /** Records readings for another month (newest six months). */
+  selectPeriod(period: string): void {
+    if (this.busyUploading()) return;
+    this.jobs.set([]);
+    this.active.set(null);
+    this.property.selectPeriod(period);
   }
 
   /** Unit price of a meter: the property's rate (API), or the sample ledger's. Null while the property is loading. */

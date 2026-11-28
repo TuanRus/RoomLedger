@@ -1,3 +1,18 @@
+<ng-template #monthPicker>
+  @if (store.periodChoices().length > 1) {
+    <label class="month">
+      <span class="sr">Ghi chỉ số cho tháng</span>
+      <app-icon name="i-cal" />
+      <select [value]="store.period()" [disabled]="store.busyUploading()" (change)="selectPeriod($event)"
+        [attr.title]="store.busyUploading() ? 'Chờ ảnh gửi xong rồi đổi tháng' : null">
+        @for (p of store.periodChoices(); track p) { <option [value]="p">Tháng {{ p | period }}</option> }
+      </select>
+    </label>
+  } @else {
+    <span class="chip neu"><app-icon name="i-cal" />Tháng {{ store.period() | period }}</span>
+  }
+</ng-template>
+
 @let groups = store.groups();
 
 <app-load-state [status]="store.status()" [error]="store.error()" (retry)="store.load()" />
@@ -60,7 +75,7 @@
   <div class="phone" [inert]="!!store.active()">
     <div class="ptop">
       <h1>Ghi chỉ số</h1>
-      <span class="chip neu"><app-icon name="i-cal" />Tháng {{ store.period() | period }}</span>
+      <ng-container [ngTemplateOutlet]="monthPicker" />
     </div>
     @if (showQueue()) { <app-offline-queue /> }
     <ng-container [ngTemplateOutlet]="progress" />
@@ -77,7 +92,7 @@
   <div class="top">
     <div>
       <h1>Ghi chỉ số</h1>
-      <p class="sub">Tháng {{ store.period() | period }}@if (roundDate) { · lượt chụp {{ roundDate }} }</p>
+      <p class="sub"><ng-container [ngTemplateOutlet]="monthPicker" />@if (roundDate) { · lượt chụp {{ roundDate }} }</p>
     </div>
     <div class="acts"><ng-container [ngTemplateOutlet]="demo" /></div>
   </div>
