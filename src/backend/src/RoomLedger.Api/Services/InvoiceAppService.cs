@@ -124,11 +124,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
     public async Task<PagedResult<InvoiceResponse>> ListAsync(string? period, InvoiceStatus? status, int? limit, string? cursor, CancellationToken ct)
     {
         var take = Paging.NormalizeLimit(limit);
-        var query = db.Invoices.AsNoTracking().AsQueryable();
-        if (user.Role == UserRole.Tenant)
-        {
-            query = query.Where(i => i.Status != InvoiceStatus.Draft);
-        }
+        var query = VisibleInvoices();
 
         if (period is not null)
         {
@@ -302,10 +298,18 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
         return ToDisputeResponse(dispute);
     }
 
-    private IQueryable<Invoice> VisibleInvoices() =>
-        user.Role == UserRole.Tenant
-            ? db.Invoices.AsNoTracking().Where(i => i.Status != InvoiceStatus.Draft)
-            : db.Invoices.AsNoTracking();
+    /**
+     * Hóa đơn người gọi được xem: người thuê chỉ thấy hóa đơn đã gửi của hợp đồng mình, chủ nhà thấy hóa đơn của mình.
+     * Điều kiện sở hữu viết thẳng ở đây vì các truy vấn dùng IgnoreQueryFilters để lấy tên người thuê, mà
+     * IgnoreQueryFilters tắt luôn global query filter của cả truy vấn (không chỉ của AppUser).
+     */
+    private IQueryable<Invoice> VisibleInvoices()
+    {
+        var userId = user.UserId;
+        return user.Role == UserRole.Tenant
+            ? db.Invoices.AsNoTracking().Where(i => i.Status != InvoiceStatus.Draft && i.Tenancy!.TenantId == userId)
+            : db.Invoices.AsNoTracking().Where(i => i.Tenancy!.LandlordId == userId);
+    }
 
     private async Task<Invoice> GetOwnedAsync(Guid invoiceId, CancellationToken ct)
     {
