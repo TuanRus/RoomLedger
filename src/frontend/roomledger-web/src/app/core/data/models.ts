@@ -67,6 +67,10 @@ export interface InvoiceDetail {
   disputes?: InvoiceDispute[];
   /** Bank transfer details of the property; null when the landlord has not entered them. Absent in the sample data. */
   payment?: PaymentInfo | null;
+  /** Photo of the bank transfer the tenant sent (presigned link, about an hour); null or absent when none. Absent in the sample data. */
+  paymentProofUrl?: string | null;
+  /** When the tenant sent that photo. */
+  paymentProofAt?: string | null;
 }
 
 /** DisputeResponse with the optional fields made explicit. */

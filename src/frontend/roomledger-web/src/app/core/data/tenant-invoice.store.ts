@@ -1,7 +1,9 @@
+import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
-import { Observable, Subscription, finalize, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, Subscription, concat, defer, finalize, forkJoin, from, map, of, switchMap, tap, throwError } from 'rxjs';
 
 import type { components } from '../../generated/api-types';
+import { PROOF_MAX_BYTES, proofType, putPresigned, sha256Base64 } from '../../features/landlord/shared/upload';
 import { PagedResult } from '../../shared/models/api-response.model';
 import { injectApi } from '../api/api-client';
 import { InvoiceDetailResponse, toInvoiceDetail } from './invoice-mapping';
@@ -9,6 +11,7 @@ import { InvoiceDetail, InvoiceSummary, PaymentInfo } from './models';
 import { LANDLORD_PAYMENT_INFO, TENANT_INVOICES, TENANT_NEXT_CAPTURE } from './sample-ledger';
 
 type InvoiceResponse = components['schemas']['InvoiceResponse'];
+type UploadUrlResponse = components['schemas']['UploadUrlResponse'];
 
 /** What comes after an invoice: the next period's invoice if it exists, otherwise when the landlord reads the meters. */
 export type NextAfter =
@@ -45,6 +48,7 @@ const HISTORY_LIMIT = 24;
 @Service()
 export class TenantInvoiceStore {
   private readonly api = injectApi();
+  private readonly http = inject(HttpClient);
   /** Newest first. With the API: the list rows. */
   private readonly listed = signal<InvoiceSummary[]>(this.api ? [] : TENANT_INVOICES.map(summaryOf));
   /** The invoices read in full, by id. */
@@ -57,6 +61,9 @@ export class TenantInvoiceStore {
   /** 'idle' before the first load; sample data is always 'ready'. */
   readonly status = signal<'idle' | 'loading' | 'ready' | 'error'>(this.api ? 'idle' : 'ready');
   readonly error = signal<string | null>(null);
+  /** Bank transfer photo upload: null when idle, 0 to 100 while sending and confirming. */
+  readonly proofProgress = signal<number | null>(null);
+  readonly proofError = signal<string | null>(null);
 
   /** Newest first. */
   readonly history = this.listed.asReadonly();
@@ -164,6 +171,48 @@ export class TenantInvoiceStore {
         const fresh = toInvoiceDetail(d);
         this.listed.update((list) => list.map((i) => (i.invoiceId === invoiceId ? summaryOf(fresh) : i)));
         this.loaded.update((m) => new Map(m).set(invoiceId, fresh));
+      }),
+    );
+  }
+
+  /**
+   * API: sends the photo of a bank transfer for a SENT invoice. POST /uploads (INVOICE_PAYMENT) -> PUT to the presigned URL ->
+   * POST /invoices/{id}/payment-proof/confirm, which answers with the invoice in full (new link and time), then the invoice is
+   * replaced in the store. The old photo stays until the new one is confirmed. The invoice status does not change.
+   * Emits the progress, 0 to 100 (100 once confirmed); errors also set proofError.
+   */
+  sendPaymentProof(invoiceId: string, file: File): Observable<number> {
+    const api = this.api;
+    const type = proofType(file);
+    const refuse = (message: string) => {
+      this.proofError.set(message);
+      return throwError(() => new Error(message));
+    };
+    if (!api) return refuse('Chỉ gửi được ảnh chuyển khoản khi dùng dữ liệu thật.');
+    if (!type) return refuse('Chọn ảnh PNG, JPG hoặc WEBP.');
+    if (file.size > PROOF_MAX_BYTES) return refuse('Ảnh chuyển khoản tối đa 10 MB.');
+    this.proofError.set(null);
+    this.proofProgress.set(0);
+    const confirm$ = defer(() => api.post<InvoiceDetailResponse>(`/invoices/${invoiceId}/payment-proof/confirm`)).pipe(
+      tap((d) => {
+        const fresh = toInvoiceDetail(d);
+        this.listed.update((list) => list.map((i) => (i.invoiceId === invoiceId ? summaryOf(fresh) : i)));
+        this.loaded.update((m) => new Map(m).set(invoiceId, fresh));
+      }),
+      map(() => 100),
+    );
+    return from(sha256Base64(file)).pipe(
+      switchMap((sha256) =>
+        api.post<UploadUrlResponse>('/uploads', { targetType: 'INVOICE_PAYMENT', targetId: invoiceId, fileName: file.name, contentType: type, size: file.size, sha256 }),
+      ),
+      switchMap((upload) => concat(putPresigned(this.http, upload, file).pipe(map((p) => Math.min(p, 99))), confirm$)),
+      tap({
+        next: (p) => this.proofProgress.set(p),
+        error: (err: unknown) => {
+          this.proofProgress.set(null);
+          this.proofError.set(err instanceof Error ? err.message : 'Chưa gửi được ảnh chuyển khoản, thử lại.');
+        },
+        complete: () => this.proofProgress.set(null),
       }),
     );
   }
