@@ -14,7 +14,7 @@ namespace RoomLedger.Api.Services;
  * persist-results) do Sang làm; API tạo chỉ số, trả URL tải ảnh, cho chủ nhà sửa và xác nhận.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storage, UploadAppService uploads, PropertyAppService properties)
 {
@@ -63,7 +63,7 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
      * Bảng chỉ số của kỳ cho mọi phòng có hợp đồng hiệu lực trong nhà trọ.
      *
      * @author Tuấn
-     * @version 1.0
+     * @version 1.1
      */
     public async Task<IReadOnlyList<RoomReadingsResponse>> ListAsync(Guid propertyId, string? period, CancellationToken ct)
     {
@@ -72,7 +72,13 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
         var rooms = await db.Tenancies.AsNoTracking()
             .Where(t => t.Room!.PropertyId == property.Id && (t.Status == TenancyStatus.Active || t.Status == TenancyStatus.MovingOut))
             .OrderBy(t => t.Room!.Code)
-            .Select(t => new { t.RoomId, t.Room!.Code, TenancyId = t.Id })
+            .Select(t => new
+            {
+                t.RoomId,
+                t.Room!.Code,
+                TenancyId = t.Id,
+                TenantName = db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == t.TenantId).Select(u => u.FullName).FirstOrDefault(),
+            })
             .ToListAsync(ct);
         var roomIds = rooms.Select(r => r.RoomId).ToList();
         var tenancyIds = rooms.Select(r => r.TenancyId).ToList();
@@ -86,7 +92,7 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
                 ? ToResponse(m, previous.GetValueOrDefault((roomId, kind)))
                 : null;
 
-        return rooms.Select(r => new RoomReadingsResponse(r.RoomId, r.Code, r.TenancyId,
+        return rooms.Select(r => new RoomReadingsResponse(r.RoomId, r.Code, r.TenancyId, r.TenantName,
             Find(r.RoomId, r.TenancyId, MeterKind.Electricity), Find(r.RoomId, r.TenancyId, MeterKind.Water))).ToList();
     }
 

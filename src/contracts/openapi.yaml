@@ -1017,6 +1017,7 @@ components:
         roomId: { type: string, format: uuid }
         roomCode: { type: string }
         tenancyId: { type: string, format: uuid }
+        tenantName: { type: string, nullable: true, description: "Họ tên người thuê; null khi hợp đồng chưa có người thuê" }
         electricity: { type: object, allOf: [{ $ref: "#/components/schemas/MeterReadingResponse" }], nullable: true }
         water: { type: object, allOf: [{ $ref: "#/components/schemas/MeterReadingResponse" }], nullable: true }
 
@@ -1041,6 +1042,7 @@ components:
         tenancyId: { type: string, format: uuid }
         roomCode: { type: string }
         propertyName: { type: string }
+        tenantName: { type: string, nullable: true, description: "Họ tên người thuê; null khi hợp đồng chưa có người thuê" }
         period: { $ref: "#/components/schemas/Period" }
         status: { $ref: "#/components/schemas/InvoiceStatus" }
         total: { $ref: "#/components/schemas/Money" }
@@ -1063,6 +1065,7 @@ components:
         tenancyId: { type: string, format: uuid }
         roomCode: { type: string }
         propertyName: { type: string }
+        tenantName: { type: string, nullable: true, description: "Họ tên người thuê; null khi hợp đồng chưa có người thuê" }
         period: { $ref: "#/components/schemas/Period" }
         status: { $ref: "#/components/schemas/InvoiceStatus" }
         roomRent: { $ref: "#/components/schemas/Money" }
