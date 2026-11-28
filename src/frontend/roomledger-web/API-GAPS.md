@@ -85,7 +85,7 @@ sample data or LocalDev.
 
 ### Sign-in, forgot password, invite, landing
 
-- Screens are UI only: Cognito sign-in, forgot/confirm password and invite accept are TODOs for the auth work (Kiru). The temporary sign-in stub sends emails containing "lan"/"chunha" to the landlord app, others to the tenant app.
+- Sign-up, email code, sign-in (SRP), forgot/confirm password, invite accept and sign-out use Cognito in the API build. With sample data only, the sign-in stub sends emails containing "lan"/"chunha" to the landlord app, others to the tenant app.
 - `InvitePreviewResponse` lacks landlord name and email, start date and sent time. No landlord sign-up contract.
 
 ## Not covered by the frontend
