@@ -111,8 +111,19 @@
 @if (!viewport.isPhone()) {
   <div class="top">
     <div><h1>Phòng</h1><p class="sub">{{ counts.all }} phòng · {{ counts.occupied }} đang thuê · {{ counts.vacant }} trống</p></div>
-    <div class="acts"><ng-container [ngTemplateOutlet]="search" /></div>
+    <div class="acts">
+      <ng-container [ngTemplateOutlet]="search" />
+      @if (store.canAddRooms() && !store.noRooms()) {
+        <button type="button" class="btn" [attr.aria-expanded]="adding()" (click)="adding.set(!adding())"><app-icon name="i-plus" />Thêm phòng</button>
+      }
+    </div>
   </div>
+  @if (store.noRooms()) {
+    <app-add-room-form class="add" [first]="true" [cancellable]="false" (created)="onRoomCreated($event)" />
+  } @else {
+  @if (adding()) {
+    <app-add-room-form class="add" (created)="onRoomCreated($event)" (cancelled)="adding.set(false)" />
+  }
   <div class="split rooms">
     <div>
       <ng-container [ngTemplateOutlet]="filterPills" />
@@ -138,6 +149,9 @@
                 </td>
                 <td>@if (room.reading) { <app-status-chip [review]="room.reading" /> } @else { <span class="muted">—</span> }</td>
                 <td class="act">
+                  @if (room.displayStatus === 'VACANT' && !store.sample) {
+                    <button type="button" class="btn sec sm" [attr.aria-label]="'Mời người thuê vào ' + room.code" (click)="$event.stopPropagation(); select(room.roomId)">Mời người thuê</button>
+                  }
                   @if (isOccupied(room)) {
                     <a class="iconbtn" [routerLink]="['/landlord/rooms', room.roomId, 'end-tenancy']" [attr.aria-label]="'Kết thúc thuê ' + room.code" title="Kết thúc thuê hoặc chuyển phòng" (click)="$event.stopPropagation()"><app-icon name="i-door" /></a>
                   }
@@ -158,6 +172,7 @@
       }
     </aside>
   </div>
+  }
 } @else {
   @if (selected(); as room) {
     <div class="m-head">
@@ -167,7 +182,19 @@
       <ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: room }" />
     </section>
   } @else {
-    <div class="m-head"><h1>Phòng</h1><span class="muted small">{{ counts.occupied }} đang thuê · {{ counts.vacant }} trống</span></div>
+    <div class="m-head">
+      <h1>Phòng</h1>
+      @if (store.canAddRooms() && !store.noRooms()) {
+        <button type="button" class="btn sm" [attr.aria-expanded]="adding()" (click)="adding.set(!adding())"><app-icon name="i-plus" />Thêm phòng</button>
+      } @else {
+        <span class="muted small">{{ counts.occupied }} đang thuê · {{ counts.vacant }} trống</span>
+      }
+    </div>
+    @if (store.noRooms()) {
+      <app-add-room-form class="add" [first]="true" [cancellable]="false" (created)="onRoomCreated($event)" />
+    } @else if (adding()) {
+      <app-add-room-form class="add" (created)="onRoomCreated($event)" (cancelled)="adding.set(false)" />
+    }
     <ng-container [ngTemplateOutlet]="search" />
     <div class="m-pills"><ng-container [ngTemplateOutlet]="filterPills" /></div>
     <ul class="list m-list">

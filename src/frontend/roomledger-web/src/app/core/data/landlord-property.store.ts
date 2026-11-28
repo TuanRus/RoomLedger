@@ -8,6 +8,7 @@ import { SAMPLE_PERIOD } from './sample-ledger';
 
 export type PropertyResponse = components['schemas']['PropertyResponse'];
 export type CreatePropertyRequest = components['schemas']['CreatePropertyRequest'];
+export type CreateRoomRequest = components['schemas']['CreateRoomRequest'];
 export type RoomResponse = components['schemas']['RoomResponse'];
 export type RoomReadingsResponse = components['schemas']['RoomReadingsResponse'];
 
@@ -163,6 +164,22 @@ export class LandlordPropertyStore {
     const api = this.api;
     if (!api) throw new Error('createProperty needs the API');
     return api.post<PropertyResponse>('/properties', request).pipe(tap(() => this.load()));
+  }
+
+  /**
+   * API: adds a room to the property (POST /properties/{id}/rooms), then reads the rooms again.
+   * The sidebar's room count follows at once. Errors carry the server's Vietnamese message, e.g. the code is taken.
+   */
+  createRoom(request: CreateRoomRequest): Observable<RoomResponse> {
+    const api = this.api;
+    const id = this.propertyId();
+    if (!api || !id) throw new Error('createRoom needs the API and a property');
+    return api.post<RoomResponse>(`/properties/${id}/rooms`, request).pipe(
+      tap(() => {
+        this.property.update((p) => (p ? { ...p, roomCount: (p.roomCount ?? 0) + 1 } : p));
+        this.reloadRooms();
+      }),
+    );
   }
 
   /** Reloads only the rooms (after an invite or a rent change). */

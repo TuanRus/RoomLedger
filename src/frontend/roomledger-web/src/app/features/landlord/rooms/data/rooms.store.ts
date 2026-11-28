@@ -183,6 +183,11 @@ export class RoomsStore {
       .sort(byCode);
   });
 
+  /** API mode with a property: rooms can be added. */
+  readonly canAddRooms = computed(() => !!this.api && !!this.property.propertyId());
+  /** API mode, the room list has loaded and it is empty: the screen offers "Thêm phòng đầu tiên". */
+  readonly noRooms = computed(() => this.canAddRooms() && this.property.roomsLoaded() && this.property.rooms().length === 0);
+
   readonly counts = computed(() => {
     const rooms = this.rooms();
     const count = (f: RoomFilter) => rooms.filter((r) => matchesFilter(r, f)).length;
@@ -225,6 +230,11 @@ export class RoomsStore {
         error: (err: unknown) =>
           this.setDetail(roomId, { status: 'error', error: err instanceof Error ? err.message : 'Không tải được hợp đồng của phòng.', ...EMPTY_DETAIL }),
       });
+  }
+
+  /** API: adds an empty room to the property. The server adds the "Đồng hồ điện nước" inspection area itself. */
+  createRoom(code: string, monthlyRent: number): Observable<RoomResponse> {
+    return this.property.createRoom({ code: code.trim(), monthlyRent, areas: [] });
   }
 
   /** Sample data: sends an invite for an empty room; the link expires INVITE_HOURS after now. */
