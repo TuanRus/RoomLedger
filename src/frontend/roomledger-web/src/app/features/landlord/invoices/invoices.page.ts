@@ -236,6 +236,27 @@ export class LandlordInvoicesPage {
     this.showToast(`${text} Email gửi khi hết giờ hoàn tác.`, () => this.store.restoreReminders(previous));
   }
 
+  protected readonly proofOpen = signal<LandlordInvoice | null>(null);
+  private readonly proofDialog = viewChild<ElementRef<HTMLDialogElement>>('proofDialog');
+  /** Invoices whose transfer photo link was already refreshed once after the image failed (the link lasts about an hour). */
+  private readonly proofRefreshed = new Set<string>();
+
+  protected openProof(inv: LandlordInvoice): void {
+    this.proofOpen.set(inv);
+    this.proofDialog()?.nativeElement.showModal();
+  }
+
+  protected closeProof(): void {
+    this.proofDialog()?.nativeElement.close();
+  }
+
+  /** The transfer photo did not load (expired presigned link): read the invoice again once for a fresh link. */
+  protected onProofError(inv: LandlordInvoice): void {
+    if (this.proofRefreshed.has(inv.invoiceId)) return;
+    this.proofRefreshed.add(inv.invoiceId);
+    this.store.reloadInvoice(inv.invoiceId).subscribe({ error: () => undefined });
+  }
+
   protected openPhoto(inv: LandlordInvoice, kind: MeterKind): void {
     this.photo.set({ inv, kind });
     this.photoDialog()?.nativeElement.showModal();
