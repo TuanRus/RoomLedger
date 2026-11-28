@@ -12,7 +12,7 @@ const REVIEW: Record<ReviewState, [Tone, string, string]> = {
   approved: ['ok', 'i-check', 'Đã duyệt'],
 };
 const INVOICE: Record<InvoiceStatus, [Tone, string, string]> = {
-  DRAFT: ['neu', 'i-edit', 'Nháp'],
+  DRAFT: ['neu', 'i-edit', 'Chưa gửi'],
   SENT: ['neu', 'i-clock', 'Chưa thanh toán'],
   PAID: ['ok', 'i-check', 'Đã thanh toán'],
   DISPUTED: ['info', 'i-talk', 'Đang khiếu nại'],

@@ -43,7 +43,7 @@
             <p class="muted">{{ end.tenantName }} · {{ day(end.endDate ?? '') }}</p>
           </div>
           <ul class="rules">
-            <li class="ok"><app-icon name="i-check" />Hóa đơn cuối tháng {{ end.finalPeriod }} đã tạo ở dạng nháp. Vào Hóa đơn để gửi người thuê.</li>
+            <li class="ok"><app-icon name="i-check" />Hóa đơn cuối tháng {{ end.finalPeriod }} đã tạo, chưa gửi. Vào Hóa đơn để gửi người thuê.</li>
             @if (end.unpaidPrevious) {
               <li class="ok"><app-icon name="i-check" />Nợ tháng trước {{ end.unpaidPrevious | vnd }} vẫn nằm ở các hóa đơn cũ, thu riêng.</li>
             }
@@ -176,7 +176,7 @@
                 <tr><td>Điện<small>@if (inv.electricity; as e) { {{ e.usage | num }} kWh × {{ e.rate | vnd }} } @else { chờ chỉ số cuối }</small></td><td>@if (inv.electricity; as e) { {{ e.amount | vnd }} } @else { <span class="muted">—</span> }</td></tr>
                 <tr><td>Nước<small>@if (inv.water; as w) { {{ w.usage | num }} m³ × {{ w.rate | vnd }} } @else { chờ chỉ số cuối }</small></td><td>@if (inv.water; as w) { {{ w.amount | vnd }} } @else { <span class="muted">—</span> }</td></tr>
                 <tr><td>Phí dịch vụ</td><td>{{ inv.serviceFee | vnd }}</td></tr>
-                <tr class="total"><td>Hóa đơn cuối<small>sẽ ở dạng nháp, gửi người thuê sau</small></td><td>@if (inv.invoiceTotal != null) { {{ inv.invoiceTotal | vnd }} } @else { <span class="muted">—</span> }</td></tr>
+                <tr class="total"><td>Hóa đơn cuối<small>chưa gửi ngay, bạn gửi người thuê sau</small></td><td>@if (inv.invoiceTotal != null) { {{ inv.invoiceTotal | vnd }} } @else { <span class="muted">—</span> }</td></tr>
                 <tr><td>Nợ tháng trước<small>hóa đơn đã gửi chưa thu, không gộp vào hóa đơn cuối</small></td><td>{{ inv.unpaidPrevious | vnd }}</td></tr>
                 <tr class="total"><td>Tổng cần thu<small>hóa đơn cuối và nợ tháng trước</small></td><td>@if (inv.toCollect != null) { {{ inv.toCollect | vnd }} } @else { <span class="muted">—</span> }</td></tr>
                 <tr><td>Tiền cọc<small>chỉ hiển thị, hệ thống không tự trừ cọc</small></td><td>{{ inv.deposit | vnd }}</td></tr>
@@ -202,7 +202,7 @@
             @if (flow.blockers().length) {
               <div class="banner warn" id="why-blocked"><app-icon name="i-info" /><span><b>Chưa thể kết thúc thuê:</b> {{ flow.blockers().join(', ') }}.</span></div>
             } @else {
-              <div class="banner info" id="why-blocked"><app-icon name="i-info" /><span><b>Sẵn sàng.</b> Hóa đơn cuối {{ inv.invoiceTotal | vnd }} được tạo ở dạng nháp và {{ flow.roomCode() }} thành phòng trống.</span></div>
+              <div class="banner info" id="why-blocked"><app-icon name="i-info" /><span><b>Sẵn sàng.</b> Hóa đơn cuối {{ inv.invoiceTotal | vnd }} được tạo (chưa gửi) và {{ flow.roomCode() }} thành phòng trống.</span></div>
             }
             <div class="final-acts">
               <a class="btn sec" routerLink="/landlord/rooms">Quay lại</a>
