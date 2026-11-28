@@ -31,8 +31,9 @@ confirmed reading cannot be reopened. Review reasons from the contract (`LOW_CON
 
 **Update (2026-11-25, later):** every landlord and tenant screen now reads the API in API mode, and shows an
 empty state, "—" or "Chưa có dữ liệu" for the fields listed below instead of sample values. Sample data is used only
-by the default dev build (`pnpm start`) and the unit tests. Still stubs until Cognito sign-in lands (PR #31): sign-in,
-forgot password and accepting an invite (disabled in API mode).
+by the default dev build (`pnpm start`) and the unit tests. In the API build, sign-up, email code, sign-in (SRP),
+forgot password, invite acceptance and sign-out use Cognito; the setTimeout stubs on those pages run only with
+sample data or LocalDev.
 
 ## Fields the screens use that the contract does not have
 
@@ -84,7 +85,7 @@ forgot password and accepting an invite (disabled in API mode).
 
 ### Sign-in, forgot password, invite, landing
 
-- Screens are UI only: Cognito sign-in, forgot/confirm password and invite accept are TODOs for the auth work (Kiru). The temporary sign-in stub sends emails containing "lan"/"chunha" to the landlord app, others to the tenant app.
+- Sign-up, email code, sign-in (SRP), forgot/confirm password, invite accept and sign-out use Cognito in the API build. With sample data only, the sign-in stub sends emails containing "lan"/"chunha" to the landlord app, others to the tenant app.
 - `InvitePreviewResponse` lacks landlord name and email, start date and sent time. No landlord sign-up contract.
 
 ## Not covered by the frontend

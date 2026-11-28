@@ -42,10 +42,9 @@ export function maskEmail(value: string): string {
 }
 
 /**
- * TEMPORARY sign-in stub until Kiru's Cognito integration lands (src/app/core/auth).
- * The real role comes from the users pool ("custom:role" / group); here a landlord is anyone whose email
- * contains "lan" or "chunha", e.g. lan.chunha@vidu.vn.
- * TODO(Kiru): replace with the Cognito SRP sign-in and route by the role claim.
+ * Sign-in for sample data only: used when AuthService.enabled is false (the `pnpm start` sample build).
+ * With Cognito the role comes from the ID token groups (see AuthService in src/app/core/auth).
+ * Here a landlord is anyone whose email contains "lan" or "chunha", e.g. lan.chunha@vidu.vn.
  */
 export function stubRoleFor(email: string): 'landlord' | 'tenant' {
   const e = email.toLowerCase();

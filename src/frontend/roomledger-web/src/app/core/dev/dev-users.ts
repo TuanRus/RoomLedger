@@ -1,6 +1,6 @@
 /**
- * Fixed sample people for the backend's LocalDev mode (header X-Dev-User), used while Cognito sign-in
- * is not merged. The seed script (src/backend/scripts/local-seed.mjs) creates data for the same people.
+ * Fixed sample people for the backend's LocalDev mode (header X-Dev-User), used instead of Cognito sign-in.
+ * The seed script (src/backend/scripts/local-seed.mjs) creates data for the same people.
  * These are sample identities, not credentials: the header only works against an API running with
  * LocalDev__Enabled=true on your own machine.
  */
