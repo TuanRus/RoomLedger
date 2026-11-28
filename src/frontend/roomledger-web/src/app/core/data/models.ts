@@ -29,7 +29,7 @@ export type MeterReading = Required<
 
 /**
  * One room in the landlord's meter review (LL-04 / LM-01).
- * Not in RoomReadingsResponse yet (see API-GAPS.md): tenantName, digitCropUrl,
+ * Not in RoomReadingsResponse yet (see API-GAPS.md): digitCropUrl,
  * averageUsage (mean of the last 3 periods) and capturedAt.
  */
 export interface ReviewRow {

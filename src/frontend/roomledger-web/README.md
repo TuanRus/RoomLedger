@@ -23,6 +23,15 @@ Once the server is running, open your browser and navigate to `http://localhost:
 Run the backend and the seed first (see `src/backend/README.md`, "LocalDev"). In API mode every landlord and
 tenant screen reads the API; fields the API does not have yet show as empty (`API-GAPS.md` lists them).
 
+## Production build and Cognito values
+
+`src/environments/environment.production.ts` ships with placeholders (`YOUR_USERS_POOL_ID`, `YOUR_USERS_CLIENT_ID`).
+Replace them with the outputs `UsersPoolId` and `UsersClientId` of the CDK stack `roomledger-{stage}-auth`.
+
+For a deploy build use `pnpm build:prod`: it runs `scripts/check-env.mjs` first and fails with a clear message when
+either value is empty or still starts with `YOUR_`. `pnpm check:env` runs only the check. Plain
+`pnpm build --configuration production` (used by CI) does not run the check, so CI keeps building with placeholders.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

@@ -14,7 +14,7 @@ namespace RoomLedger.Api.Services;
  * Nghiệp vụ hóa đơn và khiếu nại chỉ số (BR-22 đến BR-24).
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublisher events, MeterAppService meters, PropertyAppService properties, PaymentInfoAppService payments)
 {
@@ -142,10 +142,16 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
         }
 
         var rows = await query.Keyset(PageCursor.Decode(cursor), take)
-            .Select(i => new { Invoice = i, RoomCode = i.Tenancy!.Room!.Code, PropertyName = i.Tenancy.Room.Property!.Name })
+            .Select(i => new
+            {
+                Invoice = i,
+                RoomCode = i.Tenancy!.Room!.Code,
+                PropertyName = i.Tenancy.Room.Property!.Name,
+                TenantName = db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
+            })
             .ToListAsync(ct);
         return Paging.ToPage(rows, take, r => new PageCursor(r.Invoice.CreatedAt, r.Invoice.Id), r => new InvoiceResponse(
-            r.Invoice.Id, r.Invoice.TenancyId, r.RoomCode, r.PropertyName, r.Invoice.Period, r.Invoice.Status,
+            r.Invoice.Id, r.Invoice.TenancyId, r.RoomCode, r.PropertyName, r.TenantName, r.Invoice.Period, r.Invoice.Status,
             r.Invoice.Total, r.Invoice.SentAt, r.Invoice.PaidAt, r.Invoice.DueDate));
     }
 
@@ -159,7 +165,10 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
     {
         var row = await VisibleInvoices()
             .Where(i => i.Id == invoiceId)
-            .Select(i => new { Invoice = i, RoomCode = i.Tenancy!.Room!.Code, PropertyName = i.Tenancy.Room.Property!.Name, Property = i.Tenancy.Room.Property })
+            .Select(i => new { Invoice = i, RoomCode = i.Tenancy!.Room!.Code, PropertyName = i.Tenancy.Room.Property!.Name,
+                Property = i.Tenancy.Room.Property,
+                TenantName = db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
+            })
             .FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Không tìm thấy hóa đơn");
         var inv = row.Invoice;
         var readings = await db.MeterReadings.AsNoTracking()
@@ -172,7 +181,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
 
         string? Photo(Guid id) => readings.TryGetValue(id, out var m) ? meters.ToResponse(m, null).PhotoUrl : null;
         return new InvoiceDetailResponse(
-            inv.Id, inv.TenancyId, row.RoomCode, row.PropertyName, inv.Period, inv.Status, inv.RoomRent,
+            inv.Id, inv.TenancyId, row.RoomCode, row.PropertyName, row.TenantName, inv.Period, inv.Status, inv.RoomRent,
             new UtilityLine(inv.ElectricityReadingId, inv.ElectricityPrevious, inv.ElectricityCurrent,
                 inv.ElectricityCurrent - inv.ElectricityPrevious, inv.ElectricityRate, inv.ElectricityAmount, Photo(inv.ElectricityReadingId)),
             new UtilityLine(inv.WaterReadingId, inv.WaterPrevious, inv.WaterCurrent,
@@ -307,6 +316,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
     private async Task<InvoiceResponse> SummaryAsync(Guid invoiceId, CancellationToken ct) =>
         await db.Invoices.AsNoTracking().Where(i => i.Id == invoiceId)
             .Select(i => new InvoiceResponse(i.Id, i.TenancyId, i.Tenancy!.Room!.Code, i.Tenancy.Room.Property!.Name,
+                db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
                 i.Period, i.Status, i.Total, i.SentAt, i.PaidAt, i.DueDate))
             .FirstAsync(ct);
 
