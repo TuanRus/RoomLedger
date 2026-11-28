@@ -33,6 +33,16 @@ export function periodBefore(period: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
+/** How many months the landlord can pick when recording readings: this period and the 5 before it. */
+export const PERIOD_CHOICES = 6;
+
+/** The period and the ones before it, newest first: "2026-11" -> ["2026-11", "2026-10", …]. */
+export function periodsUpTo(period: string, count = PERIOD_CHOICES): string[] {
+  const out = [period];
+  while (out.length < count) out.push(periodBefore(out[out.length - 1]));
+  return out;
+}
+
 /**
  * The landlord's property and its rooms, shared by every landlord screen (GET /properties, GET /properties/{id}/rooms).
  * API mode only: with sample data `property` stays null and `rooms` empty, the sample stores keep their own data.
@@ -121,6 +131,19 @@ export class LandlordPropertyStore {
       shareReplay({ bufferSize: 1, refCount: false }),
     );
     return this.readings$;
+  }
+
+  /** Months the landlord can record readings for (capture screen), newest first. */
+  readonly periodChoices = computed(() => (this.api ? periodsUpTo(reviewPeriod(new Date())) : [SAMPLE_PERIOD]));
+
+  /**
+   * Switches capture and review to another month, for example a room let from last month whose readings were not
+   * recorded yet. The screens holding readings reload them.
+   */
+  selectPeriod(period: string): void {
+    if (period === this.period() || !this.periodChoices().includes(period)) return;
+    this.period.set(period);
+    this.invalidateReadings();
   }
 
   /** Counts the times the readings changed on the server (or may have), so each screen holding its own copy can tell it is old. */
