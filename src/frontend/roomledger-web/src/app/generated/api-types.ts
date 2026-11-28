@@ -2610,6 +2610,11 @@ export interface components {
             roomCode?: string;
             /** @example m*******n@gmail.com */
             emailMasked?: string;
+            /**
+             * Format: email
+             * @description Email được mời, để màn đăng ký người thuê khóa cứng email
+             */
+            email?: string;
             /** Format: date-time */
             expiresAt?: string;
         };

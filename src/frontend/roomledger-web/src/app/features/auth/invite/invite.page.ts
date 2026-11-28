@@ -15,7 +15,7 @@ import { dmy, previewInvite } from './invite-sample';
 
 type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
 
-/** What the invite screen shows. The API only has the first four; sample data fills in the rest. */
+/** What the invite screen shows. The API has the first four and email; sample data fills in the rest. */
 export interface InviteView {
   propertyName: string;
   roomCode: string;
@@ -38,7 +38,7 @@ export type InvitePageState =
 
 /** InvitePreviewResponse -> the screen model. */
 export function toInviteView(r: InvitePreviewResponse): InviteView {
-  return { propertyName: r.propertyName ?? '', roomCode: r.roomCode ?? '', emailMasked: r.emailMasked ?? '', expiresAt: r.expiresAt ?? '' };
+  return { propertyName: r.propertyName ?? '', roomCode: r.roomCode ?? '', emailMasked: r.emailMasked ?? '', expiresAt: r.expiresAt ?? '', email: r.email || undefined };
 }
 
 /** ISO date-time -> "25/02/2026, 14:00" in the viewer's own time zone. */
