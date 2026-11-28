@@ -41,7 +41,9 @@
         }
       </form>
     }
-    <p class="invite">Người thuê có lời mời từ chủ nhà? <a routerLink="/invite/mau">Mở lời mời</a></p>
+    @if (sample) {
+      <p class="invite">Người thuê có lời mời từ chủ nhà? <a routerLink="/invite/mau">Mở lời mời</a></p>
+    }
   </section>
 
   <app-how-stage id="cach-hoat-dong" />
