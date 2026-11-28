@@ -80,9 +80,10 @@ public record DisputeResponse(
 
 /**
  * Chi tiết hóa đơn (MD-05-FE-04). payment là null khi nhà trọ chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản.
+ * paymentProofUrl/paymentProofAt: ảnh chuyển khoản người thuê gửi (null nếu chưa có), cả chủ nhà và người thuê đều xem.
  *
  * @author Tuấn
- * @version 1.1
+ * @version 1.2
  */
 public record InvoiceDetailResponse(
     Guid InvoiceId,
@@ -101,7 +102,9 @@ public record InvoiceDetailResponse(
     DateTimeOffset? PaidAt,
     DateOnly? DueDate,
     IReadOnlyList<DisputeResponse> Disputes,
-    PaymentResponse? Payment);
+    PaymentResponse? Payment,
+    string? PaymentProofUrl,
+    DateTimeOffset? PaymentProofAt);
 
 /**
  * Body POST /invoices/{invoiceId}/disputes (người thuê khiếu nại chỉ số).

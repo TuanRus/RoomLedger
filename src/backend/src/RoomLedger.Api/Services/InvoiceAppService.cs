@@ -16,7 +16,7 @@ namespace RoomLedger.Api.Services;
  * @author Tuấn
  * @version 1.1
  */
-public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublisher events, MeterAppService meters, PropertyAppService properties, PaymentInfoAppService payments)
+public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublisher events, MeterAppService meters, PropertyAppService properties, PaymentInfoAppService payments, InvoiceProofAppService proofs)
 {
     public const string SkipMissingReadings = "MISSING_READINGS";
     public const string SkipMissingPrevious = "MISSING_PREVIOUS_READING";
@@ -156,7 +156,8 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
     }
 
     /**
-     * Chi tiết hóa đơn kèm ảnh đồng hồ (presigned GET 5 phút), khiếu nại và thông tin chuyển khoản của nhà trọ (null nếu chưa nhập đủ).
+     * Chi tiết hóa đơn kèm ảnh đồng hồ (presigned GET 5 phút), khiếu nại và thông tin chuyển khoản của nhà trọ (null nếu chưa nhập đủ)
+     * và ảnh chuyển khoản người thuê đã gửi (presigned GET 1 giờ, null nếu chưa có).
      *
      * @author Tuấn
      * @version 1.1
@@ -188,7 +189,8 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
                 inv.WaterCurrent - inv.WaterPrevious, inv.WaterRate, inv.WaterAmount, Photo(inv.WaterReadingId)),
             inv.ServiceFee, inv.Total, inv.SentAt, inv.PaidAt, inv.DueDate,
             disputes.Select(ToDisputeResponse).ToList(),
-            payments.ForInvoice(row.Property, row.RoomCode, inv.Period));
+            payments.ForInvoice(row.Property, row.RoomCode, inv.Period),
+            proofs.ProofUrl(inv), inv.PaymentProofAt);
     }
 
     /**
