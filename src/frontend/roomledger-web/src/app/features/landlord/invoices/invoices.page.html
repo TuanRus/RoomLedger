@@ -82,7 +82,7 @@
   @switch (inv.status) {
     @case ('DRAFT') {
       <div class="acts-col">
-        <button type="button" class="btn block" (click)="sendOne(inv)"><app-icon name="i-mail" />Gửi hóa đơn này</button>
+        <button type="button" class="btn block" [disabled]="store.sending()" (click)="sendOne(inv)"><app-icon name="i-mail" />{{ store.sending() ? 'Đang gửi…' : 'Gửi hóa đơn này' }}</button>
       </div>
       <p class="small muted note">Người thuê chưa thấy hóa đơn nháp. Sau khi gửi, sửa hóa đơn cần ghi lý do.</p>
     }
@@ -102,16 +102,17 @@
       }
     }
     @default {
-      <div class="acts-col">
-        <button type="button" class="btn block" (click)="markPaid(inv)"><app-icon name="i-cash" />Đánh dấu đã thanh toán</button>
-        @if (store.sample) {
-          <button type="button" class="btn sec block" (click)="remind(inv)"><app-icon name="i-bell" />Nhắc người thuê</button>
-        }
-      </div>
+      <!-- The hint sits above the button so "Đánh dấu đã thanh toán" is not where "Gửi hóa đơn này" was (no double-click mark paid). -->
       <p class="small muted note">
         Chỉ đánh dấu khi bạn đã nhận tiền. Người thuê thấy trạng thái ngay.
         @if (inv.remindedAt) { Đã nhắc lúc {{ inv.remindedAt | stamp }}. }
       </p>
+      <div class="acts-col">
+        <button type="button" class="btn block" [disabled]="payLocked(inv)" (click)="markPaid(inv)"><app-icon name="i-cash" />Đánh dấu đã thanh toán</button>
+        @if (store.sample) {
+          <button type="button" class="btn sec block" (click)="remind(inv)"><app-icon name="i-bell" />Nhắc người thuê</button>
+        }
+      </div>
     }
   }
 </ng-template>
