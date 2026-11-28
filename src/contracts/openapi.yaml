@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: RoomLedger API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Hợp đồng API giữa Backend và Frontend (tab 4 "API cho FE").
     Phiên bản x.y.z: sửa chính tả, từ ngữ → z; thêm, bớt, đổi endpoint hoặc trường → y; làm lại lớn → x.
@@ -11,6 +11,7 @@ info:
     0.5.0: MD-07 kết thúc hợp đồng và chuyển phòng (POST, GET, DELETE /tenancies/{tenancyId}/end, POST /tenancies/{tenancyId}/end:finish), ALREADY_INVOICED, lý do bỏ qua ENDING_TENANCY khi lập hóa đơn hàng loạt.
     0.5.1: EndTenancyResponse.deposit (chỉ hiển thị); chỉ số điện nước duy nhất theo (hợp đồng, kỳ, đồng hồ) để người thuê sau dùng lại cùng kỳ; hủy kết thúc xóa chỉ số cuối chưa xác nhận; sự kiện TenancyMoved khi chuyển phòng.
     0.6.0: thông tin chuyển khoản theo nhà trọ (GET, PUT /properties/{propertyId}/payment-info, mã QR qua POST /uploads PROPERTY_QR rồi POST payment-info/qr:confirm, DELETE payment-info/qr, DELETE payment-info), PATCH /properties/{propertyId} đổi đơn giá, InvoiceDetailResponse.payment, QR_NOT_UPLOADED.
+    0.7.0: người thuê gửi ảnh chuyển khoản cho hóa đơn SENT (POST /uploads INVOICE_PAYMENT rồi POST /invoices/{invoiceId}/payment-proof/confirm), InvoiceDetailResponse.paymentProofUrl/paymentProofAt, PAYMENT_PROOF_NOT_UPLOADED. Ảnh chỉ để chủ nhà đối chiếu, không đổi trạng thái hóa đơn.
     Bản này có đầy đủ MD-01, MD-02, MD-03, MD-05 và POST /uploads (Tuấn).
     Các endpoint MD-04, MD-06, MD-07 do Sang bổ sung.
     Mọi phản hồi thành công có dạng {success, message, data}; lỗi có dạng ApiError.
@@ -329,6 +330,17 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ResolveDisputeRequest" } } } }
       responses:
         "200": { $ref: "#/components/responses/Dispute" }
+  /invoices/{invoiceId}/payment-proof/confirm:
+    parameters: [{ $ref: "#/components/parameters/InvoiceId" }]
+    post:
+      tags: [MD-05]
+      summary: Người thuê xác nhận đã tải ảnh chuyển khoản lên; trả chi tiết hóa đơn kèm paymentProofUrl
+      description: "Chỉ người thuê của hóa đơn, hóa đơn phải đang SENT. Gọi sau khi PUT file lên link từ POST /uploads (targetType INVOICE_PAYMENT). Hệ thống kiểm file có trên S3 và ≤ 10 MB, chép sang nơi lưu bền, thay ảnh cũ (nếu có) và ghi paymentProofAt. Ảnh chỉ để chủ nhà đối chiếu: không đổi trạng thái hóa đơn, chủ nhà vẫn tự gọi POST /invoices/{invoiceId}/paid. Gọi lại khi không có yêu cầu tải mới và đã có ảnh thì trả chi tiết hiện tại (200)."
+      responses:
+        "200": { $ref: "#/components/responses/InvoiceDetail" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "PAYMENT_PROOF_NOT_UPLOADED (chưa thấy file trên S3, tải lại rồi xác nhận lại) hoặc INVALID_STATE (hóa đơn không còn SENT, hoặc chưa xin link tải lên)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
   /invoices/{invoiceId}/paid:
     parameters: [{ $ref: "#/components/parameters/InvoiceId" }]
     post:
@@ -685,7 +697,7 @@ components:
         errorCode:
           type: string
           enum: [VALIDATION_ERROR, INVALID_EMAIL, INVALID_FILE, INVALID_PERIOD, UNAUTHORIZED, FORBIDDEN, INVITE_EMAIL_MISMATCH, NOT_FOUND,
-                 RECORD_LOCKED, INVALID_STATE, VERSION_CONFLICT, ROOM_CODE_EXISTS, ROOM_OCCUPIED, PERIOD_CLOSED, ALREADY_INVOICED, FINAL_READING_MISSING, QR_NOT_UPLOADED, INVITE_INVALID, INTERNAL_ERROR]
+                 RECORD_LOCKED, INVALID_STATE, VERSION_CONFLICT, ROOM_CODE_EXISTS, ROOM_OCCUPIED, PERIOD_CLOSED, ALREADY_INVOICED, FINAL_READING_MISSING, QR_NOT_UPLOADED, PAYMENT_PROOF_NOT_UPLOADED, INVITE_INVALID, INTERNAL_ERROR]
         traceId: { type: string }
         details:
           type: array
@@ -708,7 +720,7 @@ components:
     InvoiceStatus: { type: string, enum: [DRAFT, SENT, PAID, DISPUTED] }
     DisputeStatus: { type: string, enum: [OPEN, RESOLVED] }
     DisputeResolution: { type: string, enum: [CORRECTED, KEPT] }
-    UploadTargetType: { type: string, enum: [INSPECTION, TENANCY_VERSION, METER_READING, PROPERTY_QR] }
+    UploadTargetType: { type: string, enum: [INSPECTION, TENANCY_VERSION, METER_READING, PROPERTY_QR, INVOICE_PAYMENT] }
 
     MeResponse:
       type: object
@@ -956,11 +968,11 @@ components:
       required: [targetType, targetId, fileName, contentType, size, sha256]
       properties:
         targetType: { $ref: "#/components/schemas/UploadTargetType" }
-        targetId: { type: string, format: uuid, description: "inspectionId, versionId, readingId hoặc propertyId (PROPERTY_QR)" }
+        targetId: { type: string, format: uuid, description: "inspectionId, versionId, readingId, propertyId (PROPERTY_QR) hoặc invoiceId (INVOICE_PAYMENT, chỉ người thuê, hóa đơn SENT)" }
         areaId: { type: string, format: uuid, description: Bắt buộc khi INSPECTION }
         fileName: { type: string, maxLength: 255 }
-        contentType: { type: string, enum: [image/jpeg, image/png, image/heic, image/heif, image/webp, application/pdf], description: "PDF chỉ cho TENANCY_VERSION; PROPERTY_QR chỉ nhận png, jpeg, webp" }
-        size: { type: integer, format: int64, description: "Ảnh ≤ 25 MB, scan ≤ 20 MB, mã QR ≤ 2 MB" }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/heic, image/heif, image/webp, application/pdf], description: "PDF chỉ cho TENANCY_VERSION; PROPERTY_QR và INVOICE_PAYMENT chỉ nhận png, jpeg, webp" }
+        size: { type: integer, format: int64, description: "Ảnh ≤ 25 MB, scan ≤ 20 MB, mã QR ≤ 2 MB, ảnh chuyển khoản ≤ 10 MB" }
         sha256: { $ref: "#/components/schemas/Sha256Base64" }
         captureSource: { type: string, enum: [CAMERA, GALLERY], description: "Chỉ cho INSPECTION: chụp trong app hoặc chọn từ thư viện; không gửi = GALLERY. Hai bên thấy nhãn này" }
     UploadUrlResponse:
@@ -1082,6 +1094,8 @@ components:
         dueDate: { type: string, format: date, nullable: true, description: "Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ" }
         disputes: { type: array, items: { $ref: "#/components/schemas/DisputeResponse" } }
         payment: { type: object, allOf: [{ $ref: "#/components/schemas/PaymentResponse" }], nullable: true, description: "Thông tin chuyển khoản của nhà trọ; null khi chủ nhà chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản" }
+        paymentProofUrl: { type: string, nullable: true, description: "Ảnh chuyển khoản người thuê đã gửi (presigned GET 1 giờ); null khi chưa có. Chủ nhà và người thuê đều xem" }
+        paymentProofAt: { type: string, format: date-time, nullable: true, description: "Lúc người thuê xác nhận gửi ảnh chuyển khoản" }
     CreateDisputeRequest:
       type: object
       required: [readingId, reason]
