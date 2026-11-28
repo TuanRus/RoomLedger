@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/auth/auth.service';
 import { DevSession } from '../../../core/dev/dev-session';
 import { MeStore } from '../../../core/data/me.store';
 import { TenantHomeStore } from '../../../core/data/tenant-home.store';
@@ -55,7 +56,7 @@ import { Icon } from '../../../shared/ui/icon';
         }
         <li><a class="list-item" routerLink="/forgot-password"><app-icon name="i-lock" /><span class="grow">Đổi mật khẩu</span><app-icon name="i-chev" /></a></li>
       </ul>
-      @if (localDev) {
+      @if (canSignOut) {
         <button type="button" class="btn danger block" (click)="logout()"><app-icon name="i-logout" />Đăng xuất</button>
       } @else {
         <a class="btn danger block" routerLink="/"><app-icon name="i-logout" />Đăng xuất</a>
@@ -81,14 +82,21 @@ import { Icon } from '../../../shared/ui/icon';
   `,
 })
 export class TenantAccountPage {
-  /** LocalDev: forget the sample person and load the app afresh at the role picker (the stores would keep their data otherwise). */
+  /**
+   * Cognito: sign out and reload at the landing page. LocalDev: forget the sample person and load the app afresh at the
+   * role picker (the stores would keep their data otherwise).
+   */
   protected logout(): void {
-    this.devSession.signOut();
+    if (this.auth.enabled) void this.auth.signOut();
+    else this.devSession.signOut();
   }
 
   protected readonly viewport = inject(Viewport);
   protected readonly localDev = environment.localDev;
   private readonly devSession = inject(DevSession);
+  private readonly auth = inject(AuthService);
+  /** A real sign-out exists with Cognito and in LocalDev; with sample data the button just goes home. */
+  protected readonly canSignOut = environment.localDev || this.auth.enabled;
   protected readonly me = inject(MeStore);
   protected readonly home = inject(TenantHomeStore);
 

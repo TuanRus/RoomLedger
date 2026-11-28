@@ -53,8 +53,8 @@ export function expiryLabel(iso: string): string {
  * TN-01: a tenant opens the landlord's invite link (valid 72 hours) and creates a password.
  * The preview is GET /invites/{token} (anonymous); 404 and 410 both mean the link no longer works (the API does not say
  * whether it expired, was used or was revoked). Landlord name, start date and send time are not in the API, so they
- * show only with sample data. TODO(Kiru, PR #31): Cognito sign-up + POST /invites/{token}/accept; until then accepting is disabled with the API and
- * only simulated with sample data.
+ * show only with sample data. With the API, accepting opens /register?invite=<token>: Cognito sign-up with the invited email,
+ * then POST /invites/{token}/accept. With sample data accepting is only simulated.
  * Sample data: token "expired" shows the expired invite, "invalid" a link that does not exist.
  */
 @Component({
@@ -77,9 +77,8 @@ export class InvitePage implements OnInit {
     return s.kind === 'invalid' ? { kind: 'invalid', message: null } : s;
   });
   protected readonly sampleInvoice = TENANT_INVOICE;
-  /** API: signing up with Cognito and POST /invites/{token}/accept are not wired yet, so accepting is not possible. */
-  protected readonly canAccept = !this.api;
-  protected readonly cannotAcceptText = 'Chưa nhận lời mời được trên hệ thống: đăng nhập thật đang chờ hoàn thiện.';
+  /** API: the account is created on /register (Cognito sign-up, then POST /invites/{token}/accept). */
+  protected readonly viaRegister = !!this.api;
   private loading: Subscription | null = null;
   protected readonly dmy = dmy;
 
@@ -122,8 +121,10 @@ export class InvitePage implements OnInit {
 
   protected async accept(event: Event): Promise<void> {
     event.preventDefault();
-    // Not a fake success: with the API there is nothing to accept with yet (see canAccept).
-    if (!this.canAccept) return;
+    if (this.viaRegister) {
+      await this.router.navigate(['/register'], { queryParams: { invite: this.token() } });
+      return;
+    }
     this.f().markAsTouched();
     if (this.f().invalid()) return;
     this.busy.set(true);

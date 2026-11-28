@@ -33,6 +33,7 @@
           <span class="help" id="inv-email-help">Email lời mời gửi tới, không đổi được.</span>
         </div>
 
+        @if (!viaRegister) {
         <div class="field">
           <label for="inv-pw">Tạo mật khẩu</label>
           <div class="pw">
@@ -47,12 +48,10 @@
           }
         </div>
         <app-password-rules listId="inv-rules" [value]="model().password" [showErrors]="pw.touched()" />
-
-        @if (!canAccept) {
-          <div class="banner warn" role="status"><app-icon name="i-info" /><span>{{ cannotAcceptText }}</span></div>
         }
-        <button class="btn lg block" type="submit" [disabled]="busy() || !canAccept">
-          @if (busy()) { <span class="spin" aria-hidden="true"></span>Đang tạo tài khoản… } @else { Nhận lời mời }
+
+        <button class="btn lg block" type="submit" [disabled]="busy()">
+          @if (busy()) { <span class="spin" aria-hidden="true"></span>Đang tạo tài khoản… } @else if (viaRegister) { Tạo tài khoản và nhận lời mời } @else { Nhận lời mời }
         </button>
         <div class="banner info"><app-icon name="i-clock" /><span>Lời mời còn hạn đến {{ expiresLabel() }}.</span></div>
       </form>
@@ -83,7 +82,7 @@
 
   <p foot class="small muted center">Đã có tài khoản? <a routerLink="/login"><b>Đăng nhập</b></a></p>
 
-  @if (canAccept) {
+  @if (!viaRegister) {
     <div art class="art">
       <p class="small muted cap">Sau khi nhận lời mời, mỗi kỳ bạn nhận hóa đơn kèm ảnh đồng hồ</p>
       <app-receipt [invoice]="sampleInvoice" />

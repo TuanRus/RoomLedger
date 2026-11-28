@@ -3,18 +3,15 @@ import { Environment } from './environment.model';
 export const environment: Environment = {
   production: true,
 
-  apiBaseUrl: 'https://YOUR_API_DOMAIN/api/v1',
+  // The web app and the API share the CloudFront domain: /api/* goes to API Gateway (EdgeStack).
+  apiBaseUrl: '/api/v1',
 
   dataSource: 'api',
   localDev: false,
 
+  // Outputs UsersPoolId and UsersClientId of the stack roomledger-{stage}-auth.
   cognito: {
-    authority: 'https://YOUR_COGNITO_ISSUER',
-
-    clientId: 'YOUR_TEAM_APP_CLIENT_ID',
-
-    hostedUiDomain: 'https://YOUR_TEAM_COGNITO_DOMAIN',
-
-    scope: 'openid email',
+    userPoolId: 'YOUR_USERS_POOL_ID',
+    clientId: 'YOUR_USERS_CLIENT_ID',
   },
 };

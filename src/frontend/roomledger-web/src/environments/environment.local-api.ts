@@ -13,5 +13,5 @@ export const environment: Environment = {
   dataSource: 'api',
   localDev: true,
 
-  cognito: { authority: '', clientId: '', hostedUiDomain: '', scope: 'openid email' },
+  cognito: { userPoolId: '', clientId: '' },
 };

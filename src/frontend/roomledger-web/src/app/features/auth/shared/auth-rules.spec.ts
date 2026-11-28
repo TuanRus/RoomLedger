@@ -2,14 +2,20 @@ import { checkPassword, isEmail, isStrongPassword, maskEmail, stubRoleFor } from
 
 describe('auth rules', () => {
   it('checks each password rule separately', () => {
-    expect(checkPassword('matkhau')).toEqual({ length: false, mixedCase: false, digit: false });
-    expect(checkPassword('Phong204')).toEqual({ length: true, mixedCase: true, digit: true });
-    expect(checkPassword('phong2044')).toEqual({ length: true, mixedCase: false, digit: true });
+    expect(checkPassword('matkhau')).toEqual({ length: false, mixedCase: false, digit: false, symbol: false });
+    expect(checkPassword('Phong204')).toEqual({ length: true, mixedCase: true, digit: true, symbol: false });
+    expect(checkPassword('phong2044!')).toEqual({ length: true, mixedCase: false, digit: true, symbol: true });
   });
 
   it('counts Vietnamese capitals as upper case', () => {
-    expect(isStrongPassword('Đặtlại123')).toBe(true);
-    expect(isStrongPassword('NHATRO36')).toBe(false);
+    expect(isStrongPassword('Đặtlại123!')).toBe(true);
+    expect(isStrongPassword('NHATRO36!')).toBe(false);
+  });
+
+  it('requires a special character like the users pool', () => {
+    expect(isStrongPassword('Phong204')).toBe(false);
+    expect(isStrongPassword('Phong204@')).toBe(true);
+    expect(isStrongPassword('Phong 204')).toBe(true);
   });
 
   it('validates email shape', () => {

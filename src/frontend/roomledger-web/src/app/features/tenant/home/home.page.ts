@@ -2,6 +2,7 @@ import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { DevSession } from '../../../core/dev/dev-session';
 import { MeStore } from '../../../core/data/me.store';
 import { environment } from '../../../../environments/environment';
@@ -58,6 +59,9 @@ export class TenantHomePage {
   protected readonly isSample = this.homeStore.sample;
   protected readonly localDev = environment.localDev;
   private readonly devSession = inject(DevSession);
+  private readonly auth = inject(AuthService);
+  /** A real sign-out exists with Cognito and in LocalDev; with sample data the button just goes home. */
+  protected readonly canSignOut = environment.localDev || this.auth.enabled;
 
   /** Loading / error of what the page needs (room, person, invoices). Sample data is always ready. */
   protected readonly status = computed<'loading' | 'error' | 'ready'>(() => {
@@ -124,9 +128,13 @@ export class TenantHomePage {
     });
   }
 
-  /** LocalDev: forget the sample person and load the app afresh at the role picker (the stores would keep their data otherwise). */
+  /**
+   * Cognito: sign out and reload at the landing page. LocalDev: forget the sample person and load the app afresh at the
+   * role picker (the stores would keep their data otherwise).
+   */
   protected logout(): void {
-    this.devSession.signOut();
+    if (this.auth.enabled) void this.auth.signOut();
+    else this.devSession.signOut();
   }
 
   protected unitOf(kind: MeterKind): string {
