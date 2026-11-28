@@ -44,6 +44,7 @@ public class AccountInviteTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var preview = await (await factory.CreateClient().GetAsync($"/api/v1/invites/{token}")).DataAsync();
         Assert.Equal("P.204", preview.GetProperty("roomCode").GetString());
         Assert.DoesNotContain(tenant.Email, preview.GetProperty("emailMasked").GetString());
+        Assert.Equal(tenant.Email, preview.GetProperty("email").GetString(), ignoreCase: true);
 
         var accept = await factory.ClientFor(tenant).PostAsync($"/api/v1/invites/{token}/accept", null);
         Assert.Equal(HttpStatusCode.OK, accept.StatusCode);

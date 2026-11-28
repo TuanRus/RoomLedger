@@ -32,7 +32,8 @@ public class AccountAppService(AppDbContext db, ICurrentUser user)
     }
 
     /**
-     * Xem trước lời mời khi chưa đăng nhập (MD-01-FE-04). Chỉ trả tên nhà trọ, mã phòng và email đã che.
+     * Xem trước lời mời khi chưa đăng nhập (MD-01-FE-04). Trả tên nhà trọ, mã phòng, email đã che và email
+     * được mời (để FE khóa email khi đăng ký; Lambda PostConfirmation chỉ gán group tenant khi email trùng).
      *
      * @author Tuấn
      * @version 1.0
@@ -44,7 +45,7 @@ public class AccountAppService(AppDbContext db, ICurrentUser user)
             .Where(r => r.Id == invite.Tenancy!.RoomId)
             .Select(r => new { r.Code, PropertyName = r.Property!.Name })
             .FirstAsync(ct);
-        return new InvitePreviewResponse(room.PropertyName, room.Code, InviteService.MaskEmail(invite.Email), invite.ExpiresAt);
+        return new InvitePreviewResponse(room.PropertyName, room.Code, InviteService.MaskEmail(invite.Email), invite.Email, invite.ExpiresAt);
     }
 
     /**

@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
-import { FormField, form, required, validate } from '@angular/forms/signals';
+import { FormField, form, readonly, required, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -19,7 +19,8 @@ type Step = 'details' | 'code' | 'finishing';
  * Cognito emails. After the code the person is signed in: a landlord goes to /landlord; with ?invite=<token> the
  * invite is accepted (POST /invites/{token}/accept) and the tenant goes to /tenant/home.
  * The post-confirmation Lambda puts the account in "tenant" when a valid invite exists for the same email, otherwise
- * in "landlord".
+ * in "landlord". So with ?invite the email comes from the invite (GET /invites/{token}) and is locked, and the token is
+ * sent to the Lambda as clientMetadata on ConfirmSignUp; the person only types a name and a password.
  * Query parameters: email (prefill), invite (token), step=code (account exists but is not confirmed yet).
  */
 @Component({
@@ -37,7 +38,7 @@ type Step = 'details' | 'code' | 'finishing';
             <div>
               <h1>{{ invite() ? 'Tạo tài khoản người thuê' : 'Tạo tài khoản chủ nhà' }}</h1>
               <p class="muted lead">
-                @if (invite()) { Dùng đúng email chủ nhà đã mời. } Chúng tôi gửi một mã 6 số tới email để xác nhận.
+                @if (invite()) { Email là email chủ nhà đã mời, không đổi được. } Chúng tôi gửi một mã 6 số tới email để xác nhận.
               </p>
             </div>
 
@@ -52,6 +53,9 @@ type Step = 'details' | 'code' | 'finishing';
                 [attr.aria-invalid]="em.touched() && em.invalid()" [attr.aria-describedby]="em.touched() && em.invalid() ? 'rg-email-err' : null">
               @if (em.touched() && em.invalid()) {
                 <span class="err" id="rg-email-err"><app-icon name="i-alert" size="sm" />{{ em.errors()[0].message }}</span>
+              }
+              @if (invite()) {
+                <span class="help">@if (inviteEmailLoading()) { Đang lấy email từ lời mời… } @else { Email lời mời gửi tới, không đổi được. }</span>
               }
             </div>
 
@@ -76,7 +80,7 @@ type Step = 'details' | 'code' | 'finishing';
             </div>
             <app-password-rules listId="rg-rules" [value]="model().password" [showErrors]="pw.touched()" />
 
-            <button class="btn lg block" type="submit" [disabled]="busy()">
+            <button class="btn lg block" type="submit" [disabled]="busy() || inviteEmailLoading()">
               @if (busy()) { <span class="spin" aria-hidden="true"></span>Đang tạo tài khoản… } @else { Tạo tài khoản }
             </button>
             <p class="small muted center">Đã có tài khoản? <a routerLink="/login"><b>Đăng nhập</b></a></p>
@@ -163,8 +167,13 @@ export class RegisterPage implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
+  /** True while the invited email is being read from GET /invites/{token}. */
+  protected readonly inviteEmailLoading = signal(false);
+
   protected readonly model = signal({ email: '', fullName: '', password: '' });
   protected readonly f = form(this.model, (p) => {
+    // A tenant must sign up with the invited email, otherwise the account becomes a landlord.
+    readonly(p.email, () => !!this.invite());
     required(p.email, { message: 'Nhập email của bạn' });
     validate(p.email, ({ value }) => (value() && !isEmail(value()) ? { kind: 'email', message: 'Email chưa đúng dạng, ví dụ ten@vidu.vn' } : undefined));
     required(p.fullName, { message: 'Nhập họ và tên' });
@@ -195,6 +204,24 @@ export class RegisterPage implements OnInit {
     if (email && this.stepParam() === 'code') {
       this.step.set('code');
       this.startCountdown();
+    }
+    const token = this.invite();
+    if (token && this.step() === 'details') void this.loadInviteEmail(token);
+  }
+
+  /** Fills the locked email field with the invited email. */
+  private async loadInviteEmail(token: string): Promise<void> {
+    const api = this.api;
+    if (!api) return;
+    this.inviteEmailLoading.set(true);
+    try {
+      const r = await firstValueFrom(api.get<{ email?: string }>(`/invites/${encodeURIComponent(token)}`));
+      if (r.email) this.model.update((m) => ({ ...m, email: r.email! }));
+      else this.error.set('Không lấy được email của lời mời. Mở lại link trong email chủ nhà gửi.');
+    } catch (err) {
+      this.error.set(err instanceof ApiError ? err.message : 'Không mở được lời mời, thử lại sau.');
+    } finally {
+      this.inviteEmailLoading.set(false);
     }
   }
 
@@ -237,7 +264,7 @@ export class RegisterPage implements OnInit {
     this.busy.set(true);
     let signedIn;
     try {
-      signedIn = await this.auth.confirmSignUp(this.model().email, this.codeModel().code);
+      signedIn = await this.auth.confirmSignUp(this.model().email, this.codeModel().code, this.invite());
     } catch (err) {
       this.error.set(err instanceof AuthError ? err.message : 'Không xác nhận được mã, thử lại sau.');
       this.busy.set(false);
@@ -254,6 +281,11 @@ export class RegisterPage implements OnInit {
     this.step.set('finishing');
     const token = this.invite();
     if (token) {
+      // The Lambda did not accept the invite (other email, link used or expired): do not open the landlord area.
+      if (signedIn.role !== 'tenant') {
+        this.error.set('Tài khoản đã tạo nhưng chưa được nhận là người thuê (email khác email được mời, hoặc lời mời đã hết hạn). Nhờ chủ nhà gửi lại lời mời.');
+        return;
+      }
       await this.acceptInvite(token);
       return;
     }
