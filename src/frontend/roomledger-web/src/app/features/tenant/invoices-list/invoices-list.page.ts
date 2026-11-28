@@ -31,6 +31,11 @@ export class TenantInvoicesListPage {
 
   protected readonly status = this.store.status;
   protected readonly error = this.store.error;
+
+  constructor() {
+    // The landlord may have sent or marked an invoice paid since the list was read.
+    this.store.refresh();
+  }
   /** Room and property: from the tenant's room, else from the newest invoice. */
   protected readonly roomCode = computed(() => this.home.roomCode() || this.store.latest()?.roomCode || '');
   protected readonly propertyName = computed(() => this.home.propertyName() || this.store.latest()?.propertyName || '');

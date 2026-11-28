@@ -114,8 +114,8 @@ export class LandlordOverviewPage {
         title: 'Gửi hóa đơn',
         // Drafts exist only for approved readings; say so while review is still open, so sending early is a choice.
         detail: toReview
-          ? `${drafts} hóa đơn nháp từ chỉ số đã duyệt · ${toReview} chỉ số còn chờ duyệt có hóa đơn sau`
-          : `${drafts} hóa đơn nháp, người thuê chưa thấy`,
+          ? `${drafts} hóa đơn chưa gửi từ chỉ số đã duyệt · ${toReview} chỉ số còn chờ duyệt có hóa đơn sau`
+          : `${drafts} hóa đơn chưa gửi, người thuê chưa thấy`,
         money: this.invoices.draftTotal(),
         link: '/landlord/invoices',
         tone: 'neu',

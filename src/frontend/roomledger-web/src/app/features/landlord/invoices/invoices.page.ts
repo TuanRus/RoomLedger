@@ -19,13 +19,18 @@ type Filter = 'all' | InvoiceGroup;
 /** `empty` says what an empty filter means for this landlord, not just that the list is empty. */
 const FILTERS: { id: Filter; label: string; empty: string }[] = [
   { id: 'all', label: 'Tất cả', empty: 'Chưa có hóa đơn tháng này. Hóa đơn được tạo khi bạn duyệt chỉ số.' },
-  { id: 'draft', label: 'Nháp', empty: 'Đã gửi hết hóa đơn nháp cho người thuê.' },
+  { id: 'draft', label: 'Chưa gửi', empty: 'Đã gửi hết hóa đơn cho người thuê.' },
   { id: 'unpaid', label: 'Chưa thanh toán', empty: 'Không ai còn nợ hóa đơn đã gửi.' },
   { id: 'paid', label: 'Đã thanh toán', empty: 'Chưa ai trả tiền tháng này. Chọn hóa đơn rồi bấm "Đánh dấu đã thanh toán" khi nhận được tiền.' },
   { id: 'overdue', label: 'Quá hạn (tháng trước)', empty: 'Không có hóa đơn tháng trước nào còn nợ.' },
 ];
 
 const INFO_SECONDS = 6;
+/**
+ * After an invoice is sent, "Đánh dấu đã thanh toán" takes the place of the send button. It stays off this long,
+ * so a double click on "Gửi hóa đơn này" cannot mark the invoice paid as well.
+ */
+export const PAY_LOCK_SECONDS = 3;
 
 interface Toast {
   text: string;
@@ -92,8 +97,15 @@ export class LandlordInvoicesPage {
   protected readonly toast = signal<Toast | null>(null);
   private toastTimer: ReturnType<typeof setInterval> | null = null;
 
+  /** Invoices being sent or sent less than PAY_LOCK_SECONDS ago: "Đánh dấu đã thanh toán" is off for them. */
+  private readonly payLocks = signal<ReadonlySet<string>>(new Set());
+  private readonly lockTimers = new Set<ReturnType<typeof setTimeout>>();
+
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.clearToastTimer());
+    inject(DestroyRef).onDestroy(() => {
+      this.clearToastTimer();
+      this.lockTimers.forEach((t) => clearTimeout(t));
+    });
     // With the API a list row has no lines yet: read the one the landlord opens.
     effect(() => {
       const inv = this.selected();
@@ -126,36 +138,70 @@ export class LandlordInvoicesPage {
   protected sendAll(): void {
     this.closeSend();
     this.filter.set('all');
+    const ids = this.store.drafts().map((i) => i.invoiceId);
+    this.lockPay(ids);
     if (this.store.sample) {
       const count = this.store.send();
+      this.unlockPayLater(ids);
       if (count > 0) this.showToast(`Đã gửi ${count} hóa đơn tháng ${this.periodText()}.`);
       return;
     }
-    this.store.sendByApi().subscribe((count) => {
-      if (count > 0) this.showToast(`Đã gửi ${count} hóa đơn tháng ${this.periodText()}.`);
+    this.store.sendByApi().subscribe({
+      next: (count) => {
+        if (count > 0) this.showToast(`Đã gửi ${count} hóa đơn tháng ${this.periodText()}.`);
+      },
+      complete: () => this.unlockPayLater(ids),
+      error: () => this.unlockPayLater(ids),
     });
   }
 
   protected sendOne(inv: LandlordInvoice): void {
+    if (this.store.sending()) return;
     const to = inv.tenantName ?? inv.roomCode;
+    const ids = [inv.invoiceId];
+    this.lockPay(ids);
     if (this.store.sample) {
-      if (this.store.send([inv.invoiceId])) this.showToast(`Đã gửi hóa đơn ${inv.roomCode} cho ${to}.`);
+      if (this.store.send(ids)) this.showToast(`Đã gửi hóa đơn ${inv.roomCode} cho ${to}.`);
+      this.unlockPayLater(ids);
       return;
     }
-    this.store.sendByApi([inv.invoiceId]).subscribe((count) => {
-      if (count > 0) this.showToast(`Đã gửi hóa đơn ${inv.roomCode} cho ${to}.`);
+    this.store.sendByApi(ids).subscribe({
+      next: (count) => {
+        if (count > 0) this.showToast(`Đã gửi hóa đơn ${inv.roomCode} cho ${to}.`);
+      },
+      complete: () => this.unlockPayLater(ids),
+      error: () => this.unlockPayLater(ids),
     });
+  }
+
+  /** True while "Đánh dấu đã thanh toán" must stay off for this invoice (just sent). */
+  protected payLocked(inv: LandlordInvoice): boolean {
+    return this.payLocks().has(inv.invoiceId);
+  }
+
+  private lockPay(ids: string[]): void {
+    this.payLocks.update((s) => new Set([...s, ...ids]));
+  }
+
+  /** Turns "Đánh dấu đã thanh toán" back on PAY_LOCK_SECONDS after the send settled. */
+  private unlockPayLater(ids: string[]): void {
+    const timer = setTimeout(() => {
+      this.lockTimers.delete(timer);
+      this.payLocks.update((s) => new Set([...s].filter((id) => !ids.includes(id))));
+    }, PAY_LOCK_SECONDS * 1000);
+    this.lockTimers.add(timer);
   }
 
   /** API: creates the draft invoices of the period from the approved readings (POST invoices:generate). */
   protected generate(): void {
     this.store.generate().subscribe({
-      next: (res) => this.showToast(`Đã lập ${res.created?.length ?? 0} hóa đơn nháp tháng ${this.periodText()}.`),
-      error: (err: unknown) => this.store.error.set(err instanceof Error ? err.message : 'Chưa lập được hóa đơn nháp.'),
+      next: (res) => this.showToast(`Đã lập ${res.created?.length ?? 0} hóa đơn tháng ${this.periodText()}.`),
+      error: (err: unknown) => this.store.error.set(err instanceof Error ? err.message : 'Chưa lập được hóa đơn.'),
     });
   }
 
   protected markPaid(inv: LandlordInvoice): void {
+    if (this.payLocked(inv)) return;
     if (!this.store.markPaid(inv.invoiceId)) return;
     this.showToast(`${inv.roomCode} đã thanh toán ${this.money(inv.total)}.`, () => this.store.unmarkPaid(inv.invoiceId));
   }

@@ -118,6 +118,8 @@ export class TenantHomePage {
   private readonly awaitingRecheck = signal(false);
 
   constructor() {
+    // The landlord may have sent or marked an invoice paid since the list was read.
+    this.invoices.refresh();
     // API: the recheck is done when the reload settles; only then can the page say the account still has no room.
     effect(() => {
       if (!this.awaitingRecheck() || this.homeStore.status() === 'loading' || this.homeStore.status() === 'idle') return;

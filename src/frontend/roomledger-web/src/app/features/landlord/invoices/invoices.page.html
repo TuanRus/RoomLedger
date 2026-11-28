@@ -14,10 +14,10 @@
 
 <ng-template #headerAction>
   @if (!store.sample && missing.length > 0) {
-    <button type="button" class="btn sec" [disabled]="store.generating()" (click)="generate()"><app-icon name="i-edit" />{{ store.generating() ? 'Đang lập…' : 'Lập hóa đơn nháp' }}</button>
+    <button type="button" class="btn sec" [disabled]="store.generating()" (click)="generate()"><app-icon name="i-edit" />{{ store.generating() ? 'Đang lập…' : 'Lập hóa đơn' }}</button>
   }
   @if (drafts > 0) {
-    <button type="button" class="btn" (click)="openSend()"><app-icon name="i-mail" />Gửi {{ drafts }} hóa đơn nháp</button>
+    <button type="button" class="btn" (click)="openSend()"><app-icon name="i-mail" />Gửi {{ drafts }} hóa đơn</button>
   }
 </ng-template>
 
@@ -25,7 +25,7 @@
   @if (store.generated(); as g) {
     <div class="banner info" role="status">
       <app-icon name="i-info" />
-      <span><b>Đã lập {{ g.created }} hóa đơn nháp.</b>
+      <span><b>Đã lập {{ g.created }} hóa đơn.</b>
         @if (g.skipped.length) { Chưa lập được: @for (s of g.skipped; track s.roomCode; let last = $last) { {{ s.roomCode }} ({{ s.reason }})@if (!last) {, } }. }
       </span>
     </div>
@@ -33,9 +33,9 @@
   @if (drafts > 0) {
     <div class="banner info">
       <app-icon name="i-info" />
-      <span><b>Tháng {{ store.period | period }}: {{ counts.all }} hóa đơn, đã gửi {{ counts.sent }}, còn {{ drafts }} nháp.</b> Người thuê chưa thấy hóa đơn nháp. Hóa đơn chỉ được tạo từ chỉ số bạn đã duyệt@if (missing.length) {, nên {{ missing.length }} phòng chưa có ({{ missing.join(', ') }}): <a routerLink="/landlord/meter-readings">duyệt nốt chỉ số</a> để có hóa đơn}.</span>
+      <span><b>Tháng {{ store.period | period }}: {{ counts.all }} hóa đơn, đã gửi {{ counts.sent }}, còn {{ drafts }} chưa gửi.</b> Người thuê chỉ thấy hóa đơn sau khi bạn gửi. Hóa đơn chỉ được tạo từ chỉ số bạn đã duyệt@if (missing.length) {, nên {{ missing.length }} phòng chưa có ({{ missing.join(', ') }}): <a routerLink="/landlord/meter-readings">duyệt nốt chỉ số</a> để có hóa đơn}.</span>
       @if (filter() !== 'draft') {
-        <button type="button" class="btn sm sec" (click)="filter.set('draft')">Xem {{ drafts }} nháp</button>
+        <button type="button" class="btn sm sec" (click)="filter.set('draft')">Xem {{ drafts }} chưa gửi</button>
       }
     </div>
   } @else {
@@ -82,9 +82,9 @@
   @switch (inv.status) {
     @case ('DRAFT') {
       <div class="acts-col">
-        <button type="button" class="btn block" (click)="sendOne(inv)"><app-icon name="i-mail" />Gửi hóa đơn này</button>
+        <button type="button" class="btn block" [disabled]="store.sending()" (click)="sendOne(inv)"><app-icon name="i-mail" />{{ store.sending() ? 'Đang gửi…' : 'Gửi hóa đơn này' }}</button>
       </div>
-      <p class="small muted note">Người thuê chưa thấy hóa đơn nháp. Sau khi gửi, sửa hóa đơn cần ghi lý do.</p>
+      <p class="small muted note">Người thuê chưa thấy hóa đơn này. Sau khi gửi, sửa hóa đơn cần ghi lý do.</p>
     }
     @case ('DISPUTED') {
       <div class="banner info"><app-icon name="i-talk" /><span><b>{{ inv.tenantName ?? 'Người thuê' }} đang khiếu nại hóa đơn này.</b> Trả lời khiếu nại trước khi đánh dấu đã thanh toán.</span></div>
@@ -102,16 +102,17 @@
       }
     }
     @default {
-      <div class="acts-col">
-        <button type="button" class="btn block" (click)="markPaid(inv)"><app-icon name="i-cash" />Đánh dấu đã thanh toán</button>
-        @if (store.sample) {
-          <button type="button" class="btn sec block" (click)="remind(inv)"><app-icon name="i-bell" />Nhắc người thuê</button>
-        }
-      </div>
+      <!-- The hint sits above the button so "Đánh dấu đã thanh toán" is not where "Gửi hóa đơn này" was (no double-click mark paid). -->
       <p class="small muted note">
         Chỉ đánh dấu khi bạn đã nhận tiền. Người thuê thấy trạng thái ngay.
         @if (inv.remindedAt) { Đã nhắc lúc {{ inv.remindedAt | stamp }}. }
       </p>
+      <div class="acts-col">
+        <button type="button" class="btn block" [disabled]="payLocked(inv)" (click)="markPaid(inv)"><app-icon name="i-cash" />Đánh dấu đã thanh toán</button>
+        @if (store.sample) {
+          <button type="button" class="btn sec block" (click)="remind(inv)"><app-icon name="i-bell" />Nhắc người thuê</button>
+        }
+      </div>
     }
   }
 </ng-template>
