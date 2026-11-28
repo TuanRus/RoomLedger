@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 
 import { environment } from '../environments/environment';
+import { roleGuard } from './core/auth/auth.guard';
 import { LANDLORD_SHELL, TENANT_SHELL } from './layout/shell-configs';
 
 const t = (name: string) => `${name} · RoomLedger`;
@@ -9,6 +10,7 @@ export const routes: Routes = [
   // Public
   { path: '', pathMatch: 'full', title: 'RoomLedger', loadComponent: () => import('./features/public/landing/landing.page').then((m) => m.LandingPage) },
   { path: 'login', title: t('Đăng nhập'), loadComponent: () => import('./features/auth/login/login.page').then((m) => m.LoginPage) },
+  { path: 'register', title: t('Tạo tài khoản'), loadComponent: () => import('./features/auth/register/register.page').then((m) => m.RegisterPage) },
   { path: 'forgot-password', title: t('Quên mật khẩu'), loadComponent: () => import('./features/auth/forgot-password/forgot-password.page').then((m) => m.ForgotPasswordPage) },
   { path: 'invite/:token', title: t('Lời mời thuê phòng'), loadComponent: () => import('./features/auth/invite/invite.page').then((m) => m.InvitePage) },
   // Temporary: pick a role to preview while sign-in is not merged. Not in the production API build, where it would
@@ -19,6 +21,7 @@ export const routes: Routes = [
 
   {
     path: 'landlord',
+    canActivate: [roleGuard('landlord')],
     loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
     data: { shell: LANDLORD_SHELL },
     children: [
@@ -36,6 +39,7 @@ export const routes: Routes = [
   },
   {
     path: 'tenant',
+    canActivate: [roleGuard('tenant')],
     loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
     data: { shell: TENANT_SHELL },
     children: [

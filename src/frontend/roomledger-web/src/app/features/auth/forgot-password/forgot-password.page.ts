@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormField, form, required, validate } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 
+import { AuthError, AuthService } from '../../../core/auth/auth.service';
 import { Icon } from '../../../shared/ui/icon';
 import { AuthFrame } from '../shared/auth-frame';
 import { isEmail, isStrongPassword, maskEmail } from '../shared/auth-rules';
@@ -13,8 +14,8 @@ export const RESEND_SECONDS = 60;
 
 /**
  * LL-09 (computer) / TN-13 + TN-14 (phone): reset the password with an emailed 6-digit code.
- * UI only. TODO(Kiru): step 1 calls Cognito forgotPassword, step 2 confirmForgotPassword.
- * Sample states: code "000000" is rejected as wrong or expired; any other 6 digits succeed.
+ * With Cognito step 1 calls resetPassword (emails a code) and step 2 confirmResetPassword.
+ * Sample data states: code "000000" is rejected as wrong or expired; any other 6 digits succeed.
  */
 @Component({
   selector: 'app-forgot-password-page',
@@ -23,6 +24,7 @@ export const RESEND_SECONDS = 60;
   styleUrl: './forgot-password.page.scss',
 })
 export class ForgotPasswordPage {
+  private readonly auth = inject(AuthService);
   protected readonly step = signal<Step>('email');
   protected readonly busy = signal(false);
 
@@ -49,6 +51,8 @@ export class ForgotPasswordPage {
   });
   protected readonly codeFocused = signal(false);
   protected readonly codeError = signal<string | null>(null);
+  /** Cognito error on step 1 (for example too many attempts). */
+  protected readonly emailError = signal<string | null>(null);
 
   protected readonly resendIn = signal(0);
   protected readonly resendLabel = computed(() => `${Math.floor(this.resendIn() / 60)}:${String(this.resendIn() % 60).padStart(2, '0')}`);
@@ -63,7 +67,20 @@ export class ForgotPasswordPage {
     event.preventDefault();
     this.emailForm().markAsTouched();
     if (this.emailForm().invalid()) return;
-    await this.fakeRequest();
+    if (this.auth.enabled) {
+      this.emailError.set(null);
+      this.busy.set(true);
+      try {
+        await this.auth.forgotPassword(this.emailModel().email);
+      } catch (err) {
+        this.emailError.set(err instanceof AuthError ? err.message : 'Không gửi được mã, thử lại sau.');
+        return;
+      } finally {
+        this.busy.set(false);
+      }
+    } else {
+      await this.fakeRequest();
+    }
     // Always moves on, even when the email has no account, so the screen does not reveal who has one.
     this.step.set('code');
     this.startCountdown();
@@ -71,6 +88,14 @@ export class ForgotPasswordPage {
 
   protected async resend(): Promise<void> {
     if (this.resendIn() > 0) return;
+    if (this.auth.enabled) {
+      try {
+        await this.auth.forgotPassword(this.emailModel().email);
+      } catch (err) {
+        this.codeError.set(err instanceof AuthError ? err.message : 'Không gửi lại được mã, thử lại sau.');
+        return;
+      }
+    }
     this.resent.set(true);
     this.startCountdown();
   }
@@ -89,6 +114,21 @@ export class ForgotPasswordPage {
     this.codeError.set(null);
     this.resetForm().markAsTouched();
     if (this.resetForm().invalid()) return;
+    if (this.auth.enabled) {
+      this.busy.set(true);
+      try {
+        const m = this.resetModel();
+        await this.auth.confirmForgotPassword(this.emailModel().email, m.code, m.password);
+      } catch (err) {
+        this.codeError.set(err instanceof AuthError ? err.message : 'Không đặt lại được mật khẩu, thử lại sau.');
+        return;
+      } finally {
+        this.busy.set(false);
+      }
+      this.stopTimer();
+      this.step.set('done');
+      return;
+    }
     await this.fakeRequest();
     if (this.resetModel().code === '000000') {
       this.codeError.set('Mã chưa đúng hoặc đã hết hạn. Kiểm tra email mới nhất, hoặc gửi lại mã.');

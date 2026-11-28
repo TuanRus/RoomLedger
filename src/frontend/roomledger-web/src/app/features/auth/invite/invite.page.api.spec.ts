@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { API_BASE_URL, DATA_SOURCE } from '../../../core/api/api.config';
 import { InvitePage, expiryLabel, toInviteView } from './invite.page';
@@ -47,17 +47,19 @@ describe('InvitePage with the API', () => {
     http.verify();
   });
 
-  it('does not fake accepting the invite: the button is off and the page says why', () => {
+  it('accepts through the sign-up page: no password here, the button opens /register with the token', async () => {
     const { fixture, http, el } = open('abc');
     http.expectOne(`${BASE}/invites/abc`).flush({ success: true, message: 'OK', data: { propertyName: 'Nhà trọ Hoa', roomCode: 'P.5', emailMasked: 'a***b@x.vn', expiresAt: '2026-12-01T10:00:00' } });
     fixture.detectChanges();
-    expect(el.textContent).toContain('Chưa nhận lời mời được trên hệ thống: đăng nhập thật đang chờ hoàn thiện.');
+    expect(el.querySelector('#inv-pw')).toBeNull();
     const submit = el.querySelector('button[type=submit]') as HTMLButtonElement;
-    expect(submit.disabled).toBe(true);
-    // Submitting by Enter does not navigate or show a fake success either.
+    expect(submit.disabled).toBe(false);
+    expect(submit.textContent).toContain('Tạo tài khoản và nhận lời mời');
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-    fixture.detectChanges();
-    expect(el.textContent).not.toContain('Đang tạo tài khoản');
+    await fixture.whenStable();
+    expect(nav).toHaveBeenCalledWith(['/register'], { queryParams: { invite: 'abc' } });
     http.verify();
   });
 

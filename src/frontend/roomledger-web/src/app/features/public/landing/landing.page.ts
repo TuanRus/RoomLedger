@@ -1,16 +1,17 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, afterNextRender, inject, signal } from '@angular/core';
 import { FormField, form, required, validate } from '@angular/forms/signals';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { environment } from '../../../../environments/environment';
+import { AuthService } from '../../../core/auth/auth.service';
 import { Icon } from '../../../shared/ui/icon';
 import { isEmail } from '../../auth/shared/auth-rules';
 import { HowStage } from './how-stage';
 
 /**
  * LP-01: the public page that explains RoomLedger and starts a landlord sign-up.
- * UI only: the sign-up form shows a "sent" state. TODO(Kiru): start the Cognito landlord sign-up here.
+ * With Cognito the sign-up form opens /register with the email filled in; with sample data it shows a "sent" state.
  */
 @Component({
   selector: 'app-landing-page',
@@ -23,6 +24,8 @@ export class LandingPage {
   protected readonly showPreview = environment.localDev || environment.dataSource === 'sample';
 
   private readonly document = inject(DOCUMENT);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   protected readonly model = signal({ email: '' });
   protected readonly f = form(this.model, (p) => {
@@ -50,6 +53,10 @@ export class LandingPage {
     event.preventDefault();
     this.f().markAsTouched();
     if (this.f().invalid()) return;
+    if (this.auth.enabled) {
+      await this.router.navigate(['/register'], { queryParams: { email: this.model().email.trim() } });
+      return;
+    }
     this.busy.set(true);
     await new Promise((resolve) => setTimeout(resolve, 400));
     this.busy.set(false);
