@@ -42,6 +42,23 @@ const MESSAGES: Record<string, string> = {
   UserLambdaValidationException: 'Không tạo được tài khoản lúc này. Thử lại sau.',
 };
 
+/** Errors from the post-confirmation Lambda (for example a timeout). Cognito has already confirmed the account. */
+const TRIGGER_ERRORS = ['UserLambdaValidationException', 'UnexpectedLambdaException', 'InvalidLambdaResponseException'];
+
+/**
+ * ConfirmSignUp on an account that is already confirmed fails with NotAuthorizedException "User cannot be confirmed.
+ * Current status is CONFIRMED". It happens when the first try reached Cognito but the screen got an error (the
+ * post-confirmation Lambda was slow) and the person pressed again.
+ */
+function alreadyConfirmed(err: unknown): boolean {
+  const e = err as { name?: string; message?: string } | null;
+  return e?.name === 'NotAuthorizedException' && /CONFIRMED/i.test(e.message ?? '');
+}
+
+/** Waits this long at most for the post-confirmation Lambda to put a new account in a group. */
+const ROLE_WAIT_MS = 30_000;
+const ROLE_POLL_MS = 3_000;
+
 function toAuthError(err: unknown): AuthError {
   const code = (err as { name?: string } | null)?.name ?? 'Unknown';
   return new AuthError(code, MESSAGES[code] ?? 'Có lỗi khi kết nối tới hệ thống đăng nhập. Thử lại sau.');
@@ -95,6 +112,8 @@ export class AuthService {
   /**
    * Confirms the account with the emailed code, then signs in when the password is still in memory.
    * inviteToken goes to the post-confirmation Lambda as clientMetadata: without it the account is put in "landlord".
+   * An account already confirmed, or a post-confirmation Lambda error (the account is confirmed anyway and Cognito
+   * retries the Lambda), goes on to sign-in; the role is then awaited until the Lambda has put the account in a group.
    */
   async confirmSignUp(email: string, code: string, inviteToken?: string): Promise<SignInResult | null> {
     const username = email.trim().toLowerCase();
@@ -105,11 +124,35 @@ export class AuthService {
         options: inviteToken ? { clientMetadata: { inviteToken } } : undefined,
       });
     } catch (err) {
-      throw toAuthError(err);
+      const name = (err as { name?: string } | null)?.name ?? '';
+      if (!alreadyConfirmed(err) && !TRIGGER_ERRORS.includes(name)) {
+        // On this step NotAuthorizedException is not about the password.
+        throw name === 'NotAuthorizedException'
+          ? new AuthError(name, 'Không xác nhận được mã. Gửi lại mã rồi nhập mã mới, hoặc đăng nhập nếu đã xác nhận.')
+          : toAuthError(err);
+      }
     }
     const p = this.pending;
     this.pending = null;
-    return p && p.email === username ? this.signIn(username, p.password) : null;
+    if (!p || p.email !== username) return null;
+    const r = await this.signIn(username, p.password);
+    return r.kind === 'signed-in' && !r.role ? { kind: 'signed-in', role: await this.waitForRole() } : r;
+  }
+
+  /** Refreshes the session until the ID token carries a group, or the wait runs out (null). */
+  private async waitForRole(): Promise<UserRole | null> {
+    const until = Date.now() + ROLE_WAIT_MS;
+    while (Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, ROLE_POLL_MS));
+      try {
+        const s = await fetchAuthSession({ forceRefresh: true });
+        const role = roleOf(s.tokens?.idToken?.payload['cognito:groups']);
+        if (role) return role;
+      } catch {
+        // keep waiting
+      }
+    }
+    return null;
   }
 
   async resendCode(email: string): Promise<void> {
