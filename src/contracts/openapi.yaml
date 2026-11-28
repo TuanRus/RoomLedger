@@ -723,6 +723,7 @@ components:
         propertyName: { type: string }
         roomCode: { type: string, example: P.204 }
         emailMasked: { type: string, example: "m*******n@gmail.com" }
+        email: { type: string, format: email, description: "Email được mời, để màn đăng ký người thuê khóa cứng email" }
         expiresAt: { type: string, format: date-time }
     AcceptInviteResponse:
       type: object

@@ -95,6 +95,7 @@ public class TenancyInviteTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var preview = await (await factory.CreateClient().GetAsync($"/api/v1/invites/{token}")).DataAsync();
         Assert.Equal("P.204", preview.GetProperty("roomCode").GetString());
         Assert.DoesNotContain(s.Tenant.Email, preview.GetProperty("emailMasked").GetString());
+        Assert.Equal(s.Tenant.Email, preview.GetProperty("email").GetString(), ignoreCase: true);
 
         var room = await (await s.LandlordClient.GetAsync($"/api/v1/rooms/{s.RoomId}")).DataAsync();
         Assert.Equal("AWAITING_CONFIRM", room.GetProperty("displayStatus").GetString());
