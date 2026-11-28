@@ -70,6 +70,7 @@ export function toSummaryInvoice(i: InvoiceResponse): LandlordInvoice {
     sentAt: i.sentAt ?? null,
     paidAt: i.paidAt ?? null,
     dueDate: i.dueDate ?? null,
+    paymentProofAt: i.paymentProofAt ?? null,
     disputes: [],
     roomId: null,
     tenantName: i.tenantName ?? null,
@@ -500,7 +501,8 @@ export class LandlordInvoicesStore {
   private isFresh(prev: LandlordInvoice | undefined, row: InvoiceResponse): boolean {
     if (!prev || prev.detailPending || prev.total !== (row.total ?? 0)) return false;
     // A payment held for its undo window shows PAID here while the server still says SENT.
-    return this.pendingPaid.has(prev.invoiceId) || (prev.status === row.status && prev.paidAt === (row.paidAt ?? null));
+    // A transfer photo sent since the detail was read changes paymentProofAt (and the photo link), so the detail is read again.
+    return this.pendingPaid.has(prev.invoiceId) || (prev.status === row.status && prev.paidAt === (row.paidAt ?? null) && (prev.paymentProofAt ?? null) === (row.paymentProofAt ?? null));
   }
 
   /** Puts payments still held in their undo window over invoices just read from the server, which do not know them yet. */

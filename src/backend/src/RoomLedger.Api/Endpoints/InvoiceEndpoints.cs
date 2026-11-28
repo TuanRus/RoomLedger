@@ -36,6 +36,12 @@ public static class InvoiceEndpoints
         group.MapPost("/{invoiceId:guid}/disputes", async (Guid invoiceId, CreateDisputeRequest req, InvoiceAppService svc, CancellationToken ct) =>
             ApiResults.Created(await svc.CreateDisputeAsync(invoiceId, req, ct), "Đã gửi khiếu nại")).RequireAuthorization(Policies.Tenant);
 
+        group.MapPost("/{invoiceId:guid}/payment-proof/confirm", async (Guid invoiceId, InvoiceProofAppService proofs, InvoiceAppService svc, CancellationToken ct) =>
+        {
+            await proofs.ConfirmAsync(invoiceId, ct);
+            return ApiResults.Ok(await svc.GetAsync(invoiceId, ct), "Đã nhận ảnh chuyển khoản");
+        }).RequireAuthorization(Policies.Tenant);
+
         group.MapPost("/{invoiceId:guid}/paid", async (Guid invoiceId, InvoiceAppService svc, CancellationToken ct) =>
             ApiResults.Ok(await svc.MarkPaidAsync(invoiceId, ct), "Đã ghi nhận thanh toán")).RequireAuthorization(Policies.Landlord);
 

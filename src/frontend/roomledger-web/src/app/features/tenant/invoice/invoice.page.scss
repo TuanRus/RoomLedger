@@ -54,3 +54,12 @@ a.next:hover { background: var(--soft); }
 
 /* Clipboard refused: shown inside the payment box, under the copy buttons. */
 .copy-fail { margin: 12px 0 0; }
+
+/* Transfer photo (INVOICE_PAYMENT): thumbnail, time and the file button. */
+.proof { display: grid; gap: 8px; justify-items: start; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.proof h3 { font-size: var(--t-16); font-weight: 600; }
+.proof-img { display: block; width: 120px; height: 160px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
+.file-btn { cursor: pointer; position: relative; }
+.file-btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.file-btn.busy { opacity: .6; cursor: progress; }
+.proof .banner { width: 100%; box-sizing: border-box; }

@@ -29,6 +29,7 @@ public static class AuditEventTypes
     public const string InvoiceDisputed = "INVOICE_DISPUTED";
     public const string DisputeResolved = "DISPUTE_RESOLVED";
     public const string InvoicePaid = "INVOICE_PAID";
+    public const string InvoicePaymentProofConfirmed = "INVOICE_PAYMENT_PROOF_CONFIRMED";
 
     // MD-04, MD-06 (Sang)
     public const string InspectionOpened = "INSPECTION_OPENED";

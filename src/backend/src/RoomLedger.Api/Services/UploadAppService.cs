@@ -25,7 +25,7 @@ public record FileRules(IReadOnlyDictionary<string, string> Extensions, long Max
  * @author Tuấn
  * @version 1.1
  */
-public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage storage, PaymentInfoAppService payments)
+public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage storage, PaymentInfoAppService payments, InvoiceProofAppService proofs)
 {
     public static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(5);
     public const int MaxPhotosPerArea = 20;
@@ -45,7 +45,7 @@ public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage stora
         Core.Services.TenancyService.MaxScanBytes);
 
     /**
-     * Tạo presigned URL theo targetType: INSPECTION (kèm areaId), TENANCY_VERSION, METER_READING, PROPERTY_QR (targetId là propertyId).
+     * Tạo presigned URL theo targetType: INSPECTION (kèm areaId), TENANCY_VERSION, METER_READING, PROPERTY_QR (targetId là propertyId), INVOICE_PAYMENT (targetId là invoiceId, ảnh chuyển khoản của người thuê).
      *
      * @author Tuấn
      * @version 1.0
@@ -64,7 +64,9 @@ public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage stora
             UploadTargetType.Inspection => await ForInspectionAsync(req, ct),
             UploadTargetType.TenancyVersion => await ForTenancyVersionAsync(req, ct),
             UploadTargetType.PropertyQr => await ForPropertyQrAsync(req, ct),
-            _ => await ForMeterReadingAsync(req, ct),
+            UploadTargetType.InvoicePayment => await ForInvoicePaymentAsync(req, ct),
+            UploadTargetType.MeterReading => await ForMeterReadingAsync(req, ct),
+            _ => throw new BadRequestException(ErrorCodes.ValidationError, "targetType không hợp lệ"),
         };
     }
 
@@ -247,6 +249,16 @@ public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage stora
         }
 
         return await payments.CreateQrUploadAsync(req, ct);
+    }
+
+    private async Task<UploadUrlResponse> ForInvoicePaymentAsync(CreateUploadRequest req, CancellationToken ct)
+    {
+        if (user.Role != UserRole.Tenant)
+        {
+            throw new ForbiddenException("Chỉ người thuê gửi được ảnh chuyển khoản");
+        }
+
+        return await proofs.CreateUploadAsync(req, ct);
     }
 
     private async Task<UploadUrlResponse> ForMeterReadingAsync(CreateUploadRequest req, CancellationToken ct)

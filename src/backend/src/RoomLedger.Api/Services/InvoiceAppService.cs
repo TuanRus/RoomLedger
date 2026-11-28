@@ -16,7 +16,7 @@ namespace RoomLedger.Api.Services;
  * @author Tuấn
  * @version 1.1
  */
-public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublisher events, MeterAppService meters, PropertyAppService properties, PaymentInfoAppService payments)
+public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublisher events, MeterAppService meters, PropertyAppService properties, PaymentInfoAppService payments, InvoiceProofAppService proofs)
 {
     public const string SkipMissingReadings = "MISSING_READINGS";
     public const string SkipMissingPrevious = "MISSING_PREVIOUS_READING";
@@ -124,11 +124,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
     public async Task<PagedResult<InvoiceResponse>> ListAsync(string? period, InvoiceStatus? status, int? limit, string? cursor, CancellationToken ct)
     {
         var take = Paging.NormalizeLimit(limit);
-        var query = db.Invoices.AsNoTracking().AsQueryable();
-        if (user.Role == UserRole.Tenant)
-        {
-            query = query.Where(i => i.Status != InvoiceStatus.Draft);
-        }
+        var query = VisibleInvoices();
 
         if (period is not null)
         {
@@ -152,11 +148,12 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
             .ToListAsync(ct);
         return Paging.ToPage(rows, take, r => new PageCursor(r.Invoice.CreatedAt, r.Invoice.Id), r => new InvoiceResponse(
             r.Invoice.Id, r.Invoice.TenancyId, r.RoomCode, r.PropertyName, r.TenantName, r.Invoice.Period, r.Invoice.Status,
-            r.Invoice.Total, r.Invoice.SentAt, r.Invoice.PaidAt, r.Invoice.DueDate));
+            r.Invoice.Total, r.Invoice.SentAt, r.Invoice.PaidAt, r.Invoice.DueDate, r.Invoice.PaymentProofAt));
     }
 
     /**
-     * Chi tiết hóa đơn kèm ảnh đồng hồ (presigned GET 5 phút), khiếu nại và thông tin chuyển khoản của nhà trọ (null nếu chưa nhập đủ).
+     * Chi tiết hóa đơn kèm ảnh đồng hồ (presigned GET 5 phút), khiếu nại và thông tin chuyển khoản của nhà trọ (null nếu chưa nhập đủ)
+     * và ảnh chuyển khoản người thuê đã gửi (presigned GET 1 giờ, null nếu chưa có).
      *
      * @author Tuấn
      * @version 1.1
@@ -188,7 +185,8 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
                 inv.WaterCurrent - inv.WaterPrevious, inv.WaterRate, inv.WaterAmount, Photo(inv.WaterReadingId)),
             inv.ServiceFee, inv.Total, inv.SentAt, inv.PaidAt, inv.DueDate,
             disputes.Select(ToDisputeResponse).ToList(),
-            payments.ForInvoice(row.Property, row.RoomCode, inv.Period));
+            payments.ForInvoice(row.Property, row.RoomCode, inv.Period),
+            proofs.ProofUrl(inv), inv.PaymentProofAt);
     }
 
     /**
@@ -300,10 +298,18 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
         return ToDisputeResponse(dispute);
     }
 
-    private IQueryable<Invoice> VisibleInvoices() =>
-        user.Role == UserRole.Tenant
-            ? db.Invoices.AsNoTracking().Where(i => i.Status != InvoiceStatus.Draft)
-            : db.Invoices.AsNoTracking();
+    /**
+     * Hóa đơn người gọi được xem: người thuê chỉ thấy hóa đơn đã gửi của hợp đồng mình, chủ nhà thấy hóa đơn của mình.
+     * Điều kiện sở hữu viết thẳng ở đây vì các truy vấn dùng IgnoreQueryFilters để lấy tên người thuê, mà
+     * IgnoreQueryFilters tắt luôn global query filter của cả truy vấn (không chỉ của AppUser).
+     */
+    private IQueryable<Invoice> VisibleInvoices()
+    {
+        var userId = user.UserId;
+        return user.Role == UserRole.Tenant
+            ? db.Invoices.AsNoTracking().Where(i => i.Status != InvoiceStatus.Draft && i.Tenancy!.TenantId == userId)
+            : db.Invoices.AsNoTracking().Where(i => i.Tenancy!.LandlordId == userId);
+    }
 
     private async Task<Invoice> GetOwnedAsync(Guid invoiceId, CancellationToken ct)
     {
@@ -317,7 +323,7 @@ public class InvoiceAppService(AppDbContext db, ICurrentUser user, IEventPublish
         await db.Invoices.AsNoTracking().Where(i => i.Id == invoiceId)
             .Select(i => new InvoiceResponse(i.Id, i.TenancyId, i.Tenancy!.Room!.Code, i.Tenancy.Room.Property!.Name,
                 db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == i.Tenancy.TenantId).Select(u => u.FullName).FirstOrDefault(),
-                i.Period, i.Status, i.Total, i.SentAt, i.PaidAt, i.DueDate))
+                i.Period, i.Status, i.Total, i.SentAt, i.PaidAt, i.DueDate, i.PaymentProofAt))
             .FirstAsync(ct);
 
     private static DisputeResponse ToDisputeResponse(Dispute d) =>

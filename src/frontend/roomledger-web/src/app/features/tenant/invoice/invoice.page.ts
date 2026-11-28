@@ -56,6 +56,13 @@ export class TenantInvoicePage {
   protected readonly copied = signal<CopyTarget | null>(null);
   /** Set when the browser refuses the clipboard, so the tenant knows to select the text by hand. */
   protected readonly copyFailed = signal(false);
+  /** Bank transfer photo (INVOICE_PAYMENT): 0 to 100 while sending, null when idle. */
+  protected readonly proofBusy = this.store.proofProgress;
+  protected readonly proofError = this.store.proofError;
+  /** Only a SENT invoice takes a transfer photo, and only with the API (sample data has nowhere to send it). */
+  protected readonly canSendProof = computed(() => !this.sample && this.invoice()?.status === 'SENT');
+  /** "2026-11-28T09:30:00Z" stays as is: the stamp pipe formats it. */
+  protected readonly proofAt = computed(() => this.invoice()?.paymentProofAt ?? null);
   protected readonly photoKind = signal<MeterKind | null>(null);
   private readonly photoDialog = viewChild<ElementRef<HTMLDialogElement>>('photoDialog');
 
@@ -86,6 +93,25 @@ export class TenantInvoicePage {
     if (this.qrRefreshed.has(id)) return;
     this.qrRefreshed.add(id);
     this.store.reloadInvoice(id).subscribe({ error: () => undefined });
+  }
+
+  /** Invoices whose transfer photo link was already refreshed once after the image failed. */
+  private readonly proofRefreshed = new Set<string>();
+
+  /** The transfer photo did not load (expired presigned link): read the invoice again once for a fresh link. */
+  protected onProofError(): void {
+    const id = this.invoiceId();
+    if (this.proofRefreshed.has(id)) return;
+    this.proofRefreshed.add(id);
+    this.store.reloadInvoice(id).subscribe({ error: () => undefined });
+  }
+
+  protected onProofFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.store.sendPaymentProof(this.invoiceId(), file).subscribe({ error: () => undefined });
   }
 
   protected retryDetail(): void {

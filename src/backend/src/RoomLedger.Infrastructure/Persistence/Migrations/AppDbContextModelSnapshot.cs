@@ -494,6 +494,18 @@ namespace RoomLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
+                    b.Property<DateTimeOffset?>("PaymentProofAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("payment_proof_at");
+
+                    b.Property<string>("PaymentProofKey")
+                        .HasColumnType("text")
+                        .HasColumnName("payment_proof_key");
+
+                    b.Property<string>("PaymentProofPendingKey")
+                        .HasColumnType("text")
+                        .HasColumnName("payment_proof_pending_key");
+
                     b.Property<string>("Period")
                         .IsRequired()
                         .HasMaxLength(7)

@@ -35,10 +35,10 @@ public record SkippedRoom(Guid RoomId, string RoomCode, string Reason);
 public record GenerateInvoicesResponse(IReadOnlyList<GeneratedInvoice> Created, IReadOnlyList<SkippedRoom> Skipped);
 
 /**
- * Hóa đơn trong danh sách.
+ * Hóa đơn trong danh sách. paymentProofAt cho biết người thuê đã gửi ảnh chuyển khoản (ảnh chỉ có trong chi tiết hóa đơn).
  *
  * @author Tuấn
- * @version 1.1
+ * @version 1.2
  */
 public record InvoiceResponse(
     Guid InvoiceId,
@@ -51,7 +51,8 @@ public record InvoiceResponse(
     long Total,
     DateTimeOffset? SentAt,
     DateTimeOffset? PaidAt,
-    DateOnly? DueDate);
+    DateOnly? DueDate,
+    DateTimeOffset? PaymentProofAt);
 
 /**
  * Tiền một loại đồng hồ: chỉ số đầu, cuối, mức dùng, đơn giá, thành tiền, ảnh đồng hồ (presigned GET 5 phút).
@@ -80,9 +81,10 @@ public record DisputeResponse(
 
 /**
  * Chi tiết hóa đơn (MD-05-FE-04). payment là null khi nhà trọ chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản.
+ * paymentProofUrl/paymentProofAt: ảnh chuyển khoản người thuê gửi (null nếu chưa có), cả chủ nhà và người thuê đều xem.
  *
  * @author Tuấn
- * @version 1.1
+ * @version 1.2
  */
 public record InvoiceDetailResponse(
     Guid InvoiceId,
@@ -101,7 +103,9 @@ public record InvoiceDetailResponse(
     DateTimeOffset? PaidAt,
     DateOnly? DueDate,
     IReadOnlyList<DisputeResponse> Disputes,
-    PaymentResponse? Payment);
+    PaymentResponse? Payment,
+    string? PaymentProofUrl,
+    DateTimeOffset? PaymentProofAt);
 
 /**
  * Body POST /invoices/{invoiceId}/disputes (người thuê khiếu nại chỉ số).

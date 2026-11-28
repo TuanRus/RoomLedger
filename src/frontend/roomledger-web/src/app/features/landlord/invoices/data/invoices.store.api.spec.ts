@@ -290,6 +290,23 @@ describe('LandlordInvoicesStore with the API', () => {
     flushReload();
   });
 
+  it('shows the transfer photo of the invoice detail and drops a cached detail when the list says a photo arrived', () => {
+    store.ensureDetail('i2');
+    http.expectOne(`${BASE}/invoices/i2`).flush(ok(detail('i2', 'P.102', '2026-10', 'SENT')));
+    expect(store.find('i2')).toMatchObject({ detailPending: false, paymentProofUrl: null, paymentProofAt: null });
+
+    store.load();
+    list({ period: '2026-10' }).flush(ok({ items: [{ ...summary('i2', 'P.102', '2026-10', 'SENT'), paymentProofAt: '2026-11-14T02:00:00Z' }] }));
+    list({ status: 'SENT' }).flush(ok({ items: [] }));
+    list({ status: 'DISPUTED' }).flush(ok({ items: [] }));
+    list({ period: '2026-09' }).flush(ok({ items: [] }));
+    expect(store.find('i2')).toMatchObject({ detailPending: true, paymentProofAt: '2026-11-14T02:00:00Z' });
+
+    store.ensureDetail('i2');
+    http.expectOne(`${BASE}/invoices/i2`).flush(ok(detail('i2', 'P.102', '2026-10', 'SENT', { paymentProofUrl: 'https://s3.test/proof.jpg', paymentProofAt: '2026-11-14T02:00:00Z' })));
+    expect(store.find('i2')).toMatchObject({ detailPending: false, paymentProofUrl: 'https://s3.test/proof.jpg' });
+  });
+
   it('reads one invoice again after a dispute was answered', () => {
     store.reloadInvoice('i2').subscribe();
     http.expectOne(`${BASE}/invoices/i2`).flush(ok(detail('i2', 'P.102', '2026-10', 'SENT', { total: 2_900_000 })));

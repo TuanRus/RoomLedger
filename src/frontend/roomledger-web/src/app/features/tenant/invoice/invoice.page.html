@@ -18,6 +18,28 @@
     @if (copied() === target) { <app-icon name="i-check" size="sm" />Đã sao chép } @else { <app-icon name="i-copy" size="sm" />Sao chép }
   </ng-template>
 
+  <ng-template #proofBox>
+    @if (canSendProof() || inv.paymentProofUrl) {
+      <section class="proof" aria-labelledby="proof-title">
+        <h3 id="proof-title">Ảnh chuyển khoản</h3>
+        @if (inv.paymentProofUrl; as proofUrl) {
+          <img class="proof-img" [src]="proofUrl" width="120" height="160" (error)="onProofError()" alt="Ảnh chuyển khoản bạn đã gửi cho chủ nhà">
+          <p class="small muted" role="status">Đã gửi ảnh chuyển khoản lúc {{ proofAt() | stamp }}</p>
+        } @else {
+          <p class="small muted">Chuyển khoản xong, gửi ảnh biên lai để chủ nhà đối chiếu nhanh hơn. Chủ nhà vẫn là người đánh dấu “Đã thanh toán”.</p>
+        }
+        @if (canSendProof()) {
+          <label class="btn sec sm file-btn" [class.busy]="proofBusy() !== null">
+            <app-icon name="i-upload" />{{ inv.paymentProofUrl ? 'Gửi lại ảnh khác' : 'Gửi ảnh chuyển khoản' }}
+            <input type="file" class="sr" accept="image/png,image/jpeg,image/webp" [disabled]="proofBusy() !== null" (change)="onProofFile($event)">
+          </label>
+        }
+        @if (proofBusy() !== null) { <p class="small muted" role="status">Đang gửi ảnh {{ proofBusy() }}%…</p> }
+        @if (proofError(); as msg) { <p class="banner err" role="alert"><app-icon name="i-alert" /><span>{{ msg }}</span></p> }
+      </section>
+    }
+  </ng-template>
+
   <ng-template #paidHero>
     <div class="done-hero" role="status">
       <span class="ic"><app-icon name="i-check" /></span>
@@ -90,6 +112,7 @@
           </dl>
           }
           <ng-container [ngTemplateOutlet]="copyFail" />
+          <ng-container [ngTemplateOutlet]="proofBox" />
           <p class="small muted">Chủ nhà đánh dấu “Đã thanh toán” khi nhận được tiền. Bạn sẽ thấy trạng thái ở đây.</p>
         </aside>
       }
@@ -118,6 +141,9 @@
           <div><dt>Số tiền</dt><dd><b>{{ inv.total | vnd }}</b><button type="button" class="btn sec sm" (click)="copy('amount')" aria-label="Sao chép số tiền"><ng-container [ngTemplateOutlet]="copyLabel" [ngTemplateOutletContext]="{ $implicit: 'amount' }" /></button></dd></div>
         </dl>
         <ng-container [ngTemplateOutlet]="copyFail" />
+        }
+        <ng-container [ngTemplateOutlet]="proofBox" />
+        @if (p) {
         <p class="small muted">Dán từng mục vào ứng dụng ngân hàng. Ghi đúng nội dung {{ p.transferNote }} để chủ nhà nhận ra khoản tiền của bạn.</p>
         <p class="small muted">Chủ nhà đánh dấu “Đã thanh toán” khi nhận được tiền. Bạn sẽ thấy trạng thái ở đây.</p>
         }

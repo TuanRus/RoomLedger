@@ -50,4 +50,52 @@ describe('TenantInvoicePage with the API', () => {
     http.expectNone(`${BASE}/invoices/b`);
     http.verify();
   });
+
+  it('shows the send button on a SENT invoice and the photo with its time once sent', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(TenantInvoicePage);
+    fixture.componentRef.setInput('invoiceId', 'b');
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/invoices?limit=24`).flush(ok({ items: [{ invoiceId: 'b', period: '2026-10', status: 'SENT', total: 5010000, paidAt: null }] }));
+    http.expectOne(`${BASE}/invoices/b`).flush(ok(detail('https://s3.test/qr.png')));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Gửi ảnh chuyển khoản');
+    const input = el.querySelector<HTMLInputElement>('.proof input[type=file]');
+    expect(input?.accept).toBe('image/png,image/jpeg,image/webp');
+    expect(el.querySelector('.proof-img')).toBeNull();
+
+    const file = new File(['img'], 'ck.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(input, 'files', { value: [file] });
+    input?.dispatchEvent(new Event('change'));
+    const upload = await vi.waitFor(() => http.expectOne(`${BASE}/uploads`));
+    expect(upload.request.body).toMatchObject({ targetType: 'INVOICE_PAYMENT', targetId: 'b' });
+    upload.flush(ok({ fileId: 'f', uploadUrl: 'https://s3.test/in/key', method: 'PUT', headers: { 'Content-Type': 'image/jpeg' } }));
+    http.expectOne('https://s3.test/in/key').flush('');
+    http.expectOne(`${BASE}/invoices/b/payment-proof/confirm`).flush(
+      ok({ ...detail('https://s3.test/qr.png'), paymentProofUrl: 'https://s3.test/proof.jpg', paymentProofAt: '2026-11-28T09:30:00Z' }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el.querySelector('.proof-img')?.getAttribute('src')).toContain('proof.jpg');
+    expect(el.textContent).toContain('Đã gửi ảnh chuyển khoản lúc');
+    expect(el.textContent).toContain('Gửi lại ảnh khác');
+    http.verify();
+  });
+
+  it('hides the send button when the invoice is not SENT', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(TenantInvoicePage);
+    fixture.componentRef.setInput('invoiceId', 'b');
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/invoices?limit=24`).flush(ok({ items: [{ invoiceId: 'b', period: '2026-10', status: 'DISPUTED', total: 5010000, paidAt: null }] }));
+    http.expectOne(`${BASE}/invoices/b`).flush(ok({ ...detail('https://s3.test/qr.png'), status: 'DISPUTED' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.proof input[type=file]')).toBeNull();
+  });
 });

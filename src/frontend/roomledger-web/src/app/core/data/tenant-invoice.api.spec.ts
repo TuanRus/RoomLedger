@@ -174,4 +174,48 @@ describe('TenantInvoiceStore with the API', () => {
     http.expectNone(`${BASE}/invoices/b`);
     expect(store.detail('b')).not.toBeNull();
   });
+
+  describe('sendPaymentProof', () => {
+    beforeEach(() => {
+      http.expectOne(`${BASE}/invoices?limit=24`).flush(ok({ items: [row('b', '2026-10', 'SENT')] }));
+      http.expectOne(`${BASE}/invoices/b`).flush(ok(detail('b', '2026-10', 'SENT')));
+    });
+
+    it('uploads: POST /uploads, PUT to the presigned URL, confirm, then the invoice shows the photo', async () => {
+      const file = new File(['img'], 'ck.jpg', { type: 'image/jpeg' });
+      const progress: number[] = [];
+      store.sendPaymentProof('b', file).subscribe((p) => progress.push(p));
+      const upload = await vi.waitFor(() => http.expectOne(`${BASE}/uploads`));
+      expect(upload.request.body).toMatchObject({ targetType: 'INVOICE_PAYMENT', targetId: 'b', fileName: 'ck.jpg', contentType: 'image/jpeg', size: 3 });
+      expect(upload.request.body.sha256).toHaveLength(44);
+      upload.flush(ok({ fileId: 'f', uploadUrl: 'https://s3.test/in/key', method: 'PUT', headers: { 'Content-Type': 'image/jpeg' } }));
+      http.expectOne('https://s3.test/in/key').flush('');
+      http.expectOne(`${BASE}/invoices/b/payment-proof/confirm`).flush(
+        ok({ ...detail('b', '2026-10', 'SENT'), paymentProofUrl: 'https://s3.test/proof.jpg', paymentProofAt: '2026-11-28T09:30:00Z' }),
+      );
+      expect(progress.at(-1)).toBe(100);
+      expect(store.detail('b')?.paymentProofUrl).toBe('https://s3.test/proof.jpg');
+      expect(store.detail('b')?.paymentProofAt).toBe('2026-11-28T09:30:00Z');
+      expect(store.detail('b')?.status).toBe('SENT');
+      expect(store.proofProgress()).toBeNull();
+      expect(store.proofError()).toBeNull();
+    });
+
+    it('refuses a photo of the wrong type or over 10 MB without calling the API', () => {
+      let msg = '';
+      store.sendPaymentProof('b', new File(['x'], 'a.gif', { type: 'image/gif' })).subscribe({ error: (e: Error) => (msg = e.message) });
+      expect(msg).toContain('PNG');
+      expect(store.proofError()).toBe(msg);
+      store.sendPaymentProof('b', new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'a.png', { type: 'image/png' })).subscribe({ error: (e: Error) => (msg = e.message) });
+      expect(msg).toContain('10 MB');
+    });
+
+    it('keeps the error message when the API refuses', async () => {
+      store.sendPaymentProof('b', new File(['img'], 'ck.png', { type: 'image/png' })).subscribe({ error: () => undefined });
+      const upload = await vi.waitFor(() => http.expectOne(`${BASE}/uploads`));
+      upload.flush({ success: false, message: 'Hóa đơn không còn chờ thanh toán', errorCode: 'INVALID_STATE', traceId: 't' }, { status: 409, statusText: 'Conflict' });
+      expect(store.proofError()).toBe('Hóa đơn không còn chờ thanh toán');
+      expect(store.proofProgress()).toBeNull();
+    });
+  });
 });

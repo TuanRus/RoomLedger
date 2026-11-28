@@ -1254,6 +1254,52 @@ export interface paths {
         };
         trace?: never;
     };
+    "/invoices/{invoiceId}/payment-proof/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: components["parameters"]["InvoiceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Người thuê xác nhận đã tải ảnh chuyển khoản lên; trả chi tiết hóa đơn kèm paymentProofUrl
+         * @description Chỉ người thuê của hóa đơn, hóa đơn phải đang SENT. Gọi sau khi PUT file lên link từ POST /uploads (targetType INVOICE_PAYMENT). Hệ thống kiểm file có trên S3 và ≤ 10 MB, chép sang nơi lưu bền, thay ảnh cũ (nếu có) và ghi paymentProofAt. Ảnh chỉ để chủ nhà đối chiếu: không đổi trạng thái hóa đơn, chủ nhà vẫn tự gọi POST /invoices/{invoiceId}/paid. Gọi lại khi không có yêu cầu tải mới và đã có ảnh thì trả chi tiết hiện tại (200).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invoiceId: components["parameters"]["InvoiceId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                200: components["responses"]["InvoiceDetail"];
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description PAYMENT_PROOF_NOT_UPLOADED (chưa thấy file trên S3, tải lại rồi xác nhận lại) hoặc INVALID_STATE (hóa đơn không còn SENT, hoặc chưa xin link tải lên) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invoices/{invoiceId}/paid": {
         parameters: {
             query?: never;
@@ -2552,7 +2598,7 @@ export interface components {
             /** @example Biên bản đã khóa, không xóa được ảnh */
             message: string;
             /** @enum {string} */
-            errorCode: "VALIDATION_ERROR" | "INVALID_EMAIL" | "INVALID_FILE" | "INVALID_PERIOD" | "UNAUTHORIZED" | "FORBIDDEN" | "INVITE_EMAIL_MISMATCH" | "NOT_FOUND" | "RECORD_LOCKED" | "INVALID_STATE" | "VERSION_CONFLICT" | "ROOM_CODE_EXISTS" | "ROOM_OCCUPIED" | "PERIOD_CLOSED" | "ALREADY_INVOICED" | "FINAL_READING_MISSING" | "QR_NOT_UPLOADED" | "INVITE_INVALID" | "INTERNAL_ERROR";
+            errorCode: "VALIDATION_ERROR" | "INVALID_EMAIL" | "INVALID_FILE" | "INVALID_PERIOD" | "UNAUTHORIZED" | "FORBIDDEN" | "INVITE_EMAIL_MISMATCH" | "NOT_FOUND" | "RECORD_LOCKED" | "INVALID_STATE" | "VERSION_CONFLICT" | "ROOM_CODE_EXISTS" | "ROOM_OCCUPIED" | "PERIOD_CLOSED" | "ALREADY_INVOICED" | "FINAL_READING_MISSING" | "QR_NOT_UPLOADED" | "PAYMENT_PROOF_NOT_UPLOADED" | "INVITE_INVALID" | "INTERNAL_ERROR";
             traceId: string;
             details?: {
                 field?: string;
@@ -2596,7 +2642,7 @@ export interface components {
         /** @enum {string} */
         DisputeResolution: "CORRECTED" | "KEPT";
         /** @enum {string} */
-        UploadTargetType: "INSPECTION" | "TENANCY_VERSION" | "METER_READING" | "PROPERTY_QR";
+        UploadTargetType: "INSPECTION" | "TENANCY_VERSION" | "METER_READING" | "PROPERTY_QR" | "INVOICE_PAYMENT";
         MeResponse: {
             /** Format: uuid */
             userId?: string;
@@ -2891,7 +2937,7 @@ export interface components {
             targetType: components["schemas"]["UploadTargetType"];
             /**
              * Format: uuid
-             * @description inspectionId, versionId, readingId hoặc propertyId (PROPERTY_QR)
+             * @description inspectionId, versionId, readingId, propertyId (PROPERTY_QR) hoặc invoiceId (INVOICE_PAYMENT, chỉ người thuê, hóa đơn SENT)
              */
             targetId: string;
             /**
@@ -2901,13 +2947,13 @@ export interface components {
             areaId?: string;
             fileName: string;
             /**
-             * @description PDF chỉ cho TENANCY_VERSION; PROPERTY_QR chỉ nhận png, jpeg, webp
+             * @description PDF chỉ cho TENANCY_VERSION; PROPERTY_QR và INVOICE_PAYMENT chỉ nhận png, jpeg, webp
              * @enum {string}
              */
             contentType: "image/jpeg" | "image/png" | "image/heic" | "image/heif" | "image/webp" | "application/pdf";
             /**
              * Format: int64
-             * @description Ảnh ≤ 25 MB, scan ≤ 20 MB, mã QR ≤ 2 MB
+             * @description Ảnh ≤ 25 MB, scan ≤ 20 MB, mã QR ≤ 2 MB, ảnh chuyển khoản ≤ 10 MB
              */
             size: number;
             sha256: components["schemas"]["Sha256Base64"];
@@ -3026,6 +3072,11 @@ export interface components {
              * @description Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ
              */
             dueDate?: string | null;
+            /**
+             * Format: date-time
+             * @description Lúc người thuê gửi ảnh chuyển khoản; null khi chưa có. Ảnh nằm trong chi tiết hóa đơn
+             */
+            paymentProofAt?: string | null;
         };
         UtilityLine: {
             /** Format: uuid */
@@ -3068,6 +3119,13 @@ export interface components {
             disputes?: components["schemas"]["DisputeResponse"][];
             /** @description Thông tin chuyển khoản của nhà trọ; null khi chủ nhà chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản */
             payment?: components["schemas"]["PaymentResponse"] | null;
+            /** @description Ảnh chuyển khoản người thuê đã gửi (presigned GET 1 giờ); null khi chưa có. Chủ nhà và người thuê đều xem */
+            paymentProofUrl?: string | null;
+            /**
+             * Format: date-time
+             * @description Lúc người thuê xác nhận gửi ảnh chuyển khoản
+             */
+            paymentProofAt?: string | null;
         };
         CreateDisputeRequest: {
             /** Format: uuid */

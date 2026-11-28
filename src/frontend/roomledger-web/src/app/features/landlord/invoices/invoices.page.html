@@ -102,6 +102,15 @@
       }
     }
     @default {
+      @if (inv.paymentProofUrl; as proofUrl) {
+        <section class="proof" aria-labelledby="proof-h">
+          <h3 id="proof-h">Ảnh chuyển khoản</h3>
+          <button type="button" class="proof-open" (click)="openProof(inv)" aria-haspopup="dialog" aria-label="Xem lớn ảnh chuyển khoản của {{ inv.tenantName ?? 'người thuê' }}">
+            <img [src]="proofUrl" width="120" height="160" alt="Ảnh chuyển khoản {{ inv.tenantName ?? 'người thuê' }} đã gửi" (error)="onProofError(inv)">
+          </button>
+          <p class="small note" role="status"><app-icon name="i-info" size="sm" />Người thuê đã gửi ảnh chuyển khoản lúc {{ inv.paymentProofAt | stamp }}. Kiểm tra tài khoản trước khi đánh dấu đã thanh toán.</p>
+        </section>
+      }
       <!-- The hint sits above the button so "Đánh dấu đã thanh toán" is not where "Gửi hóa đơn này" was (no double-click mark paid). -->
       <p class="small muted note">
         Chỉ đánh dấu khi bạn đã nhận tiền. Người thuê thấy trạng thái ngay.
@@ -229,6 +238,17 @@
     <button type="button" class="btn ghost" (click)="closeRemind()">Hủy</button>
     <button type="button" class="btn" (click)="remindAll()"><app-icon name="i-bell" />Gửi nhắc {{ remindable().length }} phòng</button>
   </div>
+</dialog>
+
+<dialog #proofDialog class="rl-dlg" (close)="proofOpen.set(null)" aria-labelledby="proof-t">
+  @if (proofOpen(); as p) {
+    <div class="row between">
+      <h2 id="proof-t">Ảnh chuyển khoản · {{ p.roomCode }}</h2>
+      <button type="button" class="iconbtn" aria-label="Đóng" (click)="closeProof()"><app-icon name="i-x" /></button>
+    </div>
+    <img class="proof-big" [src]="p.paymentProofUrl" alt="Ảnh chuyển khoản {{ p.tenantName ?? 'người thuê' }} đã gửi, tháng {{ p.period }}">
+    <p class="small muted">Gửi lúc {{ p.paymentProofAt | stamp }}</p>
+  }
 </dialog>
 
 <dialog #photoDialog class="rl-dlg" (close)="photo.set(null)" aria-labelledby="photo-t">

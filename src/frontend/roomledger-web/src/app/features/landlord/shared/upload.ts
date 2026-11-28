@@ -59,6 +59,14 @@ export type UploadQrType = (typeof QR_TYPES)[number];
 /** Largest bank QR image the API takes (PROPERTY_QR). */
 export const QR_MAX_BYTES = 2 * 1024 * 1024;
 
+/** Largest bank transfer photo the API takes (INVOICE_PAYMENT). */
+export const PROOF_MAX_BYTES = 10 * 1024 * 1024;
+
+/** The content type for a bank transfer photo (PNG, JPG or WEBP only, same as the QR), or null. */
+export function proofType(file: { type: string }): UploadQrType | null {
+  return qrType(file);
+}
+
 /** The content type for a bank QR image (PNG, JPG or WEBP only), or null. */
 export function qrType(file: { type: string }): UploadQrType | null {
   return (QR_TYPES as readonly string[]).includes(file.type) ? (file.type as UploadQrType) : null;

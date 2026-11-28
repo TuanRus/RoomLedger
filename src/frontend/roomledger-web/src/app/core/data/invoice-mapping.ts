@@ -53,5 +53,7 @@ export function toInvoiceDetail(d: InvoiceDetailResponse): InvoiceDetail {
     dueDate: d.dueDate ?? null,
     disputes: (d.disputes ?? []).map(toDispute),
     payment: toPayment(d.payment),
+    paymentProofUrl: d.paymentProofUrl ?? null,
+    paymentProofAt: d.paymentProofAt ?? null,
   };
 }
