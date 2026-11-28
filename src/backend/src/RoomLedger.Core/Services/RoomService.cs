@@ -1,4 +1,5 @@
 using RoomLedger.Core.Common;
+using RoomLedger.Core.Domain;
 using RoomLedger.Core.Domain.Enums;
 
 namespace RoomLedger.Core.Services;
@@ -40,15 +41,16 @@ public static class RoomService
     }
 
     /**
-     * Kiểm dữ liệu PATCH nhà trọ: trường nào gửi thì phải hợp lệ như lúc tạo (giá điện nước > 0, phí dịch vụ ≥ 0); phải gửi ít nhất một trường.
+     * Kiểm dữ liệu PATCH nhà trọ: trường nào gửi thì phải hợp lệ như lúc tạo (giá điện nước > 0, phí dịch vụ ≥ 0,
+     * ngày hạn thanh toán 1 đến 28); phải gửi ít nhất một trường.
      *
      * @author Tuấn
-     * @version 1.0
+     * @version 1.1
      */
-    public static void ValidatePropertyRates(long? electricityRate, long? waterRate, long? serviceFee)
+    public static void ValidatePropertyRates(long? electricityRate, long? waterRate, long? serviceFee, int? paymentDueDay = null)
     {
         var v = new Validator()
-            .Require(electricityRate is not null || waterRate is not null || serviceFee is not null,
+            .Require(electricityRate is not null || waterRate is not null || serviceFee is not null || paymentDueDay is not null,
                 "body", "Cần gửi ít nhất một trường cần đổi");
         if (electricityRate is not null)
         {
@@ -61,6 +63,8 @@ public static class RoomService
         }
 
         v.Require(serviceFee is null or >= 0, "serviceFee", "Phí dịch vụ không được âm");
+        v.Require(paymentDueDay is null or (>= Property.MinPaymentDueDay and <= Property.MaxPaymentDueDay),
+            "paymentDueDay", "Ngày hạn thanh toán phải từ 1 đến 28");
         v.ThrowIfInvalid();
     }
 

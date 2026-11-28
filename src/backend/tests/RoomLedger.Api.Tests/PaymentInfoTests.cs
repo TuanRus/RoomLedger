@@ -12,7 +12,7 @@ namespace RoomLedger.Api.Tests;
  * khối payment trên hóa đơn và PATCH đơn giá nhà trọ.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public class PaymentInfoTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
@@ -415,5 +415,45 @@ public class PaymentInfoTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(20000, newInvoice.GetProperty("water").GetProperty("rate").GetInt64());
         // 3.500.000 + 120 × 3.500 + 6 × 20.000 + 250.000
         Assert.Equal(4_290_000, newInvoice.GetProperty("total").GetInt64());
+    }
+
+    [Fact]
+    public async Task PatchProperty_PaymentDueDay_DefaultsTo10_ValidatesRange_AndOldInvoicesKeepTheirDueDate()
+    {
+        var s = await new Scenario(factory).WithActiveTenancyAsync();
+        await s.ConfirmedReadingAsync("2026-09", MeterKind.Electricity, 900);
+        await s.ConfirmedReadingAsync("2026-09", MeterKind.Water, 40);
+        await s.ConfirmedReadingAsync("2026-10", MeterKind.Electricity, 1000);
+        await s.ConfirmedReadingAsync("2026-10", MeterKind.Water, 50);
+        await s.ConfirmedReadingAsync("2026-11", MeterKind.Electricity, 1120);
+        await s.ConfirmedReadingAsync("2026-11", MeterKind.Water, 56);
+
+        var list = await (await s.LandlordClient.GetAsync("/api/v1/properties")).DataAsync();
+        Assert.Equal(10, list.GetProperty("items")[0].GetProperty("paymentDueDay").GetInt32());
+
+        foreach (var bad in new[] { 0, 29 })
+        {
+            var rejected = await s.LandlordClient.PatchJsonAsync($"/api/v1/properties/{s.PropertyId}", new { paymentDueDay = bad });
+            Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+            Assert.Equal("VALIDATION_ERROR", (await rejected.JsonAsync()).GetProperty("errorCode").GetString());
+        }
+
+        var october = await (await s.LandlordClient.PostJsonAsync($"/api/v1/properties/{s.PropertyId}/invoices:generate", new { period = "2026-10" })).DataAsync();
+        var octoberId = october.GetProperty("created")[0].GetProperty("invoiceId").GetGuid();
+        var octoberDetail = await (await s.LandlordClient.GetAsync($"/api/v1/invoices/{octoberId}")).DataAsync();
+        Assert.Equal("2026-11-10", octoberDetail.GetProperty("dueDate").GetString());
+
+        var patch = await s.LandlordClient.PatchJsonAsync($"/api/v1/properties/{s.PropertyId}", new { paymentDueDay = 25 });
+        Assert.Equal(HttpStatusCode.OK, patch.StatusCode);
+        Assert.Equal(25, (await patch.DataAsync()).GetProperty("paymentDueDay").GetInt32());
+
+        var november = await (await s.LandlordClient.PostJsonAsync($"/api/v1/properties/{s.PropertyId}/invoices:generate", new { period = "2026-11" })).DataAsync();
+        var novemberId = november.GetProperty("created")[0].GetProperty("invoiceId").GetGuid();
+        var novemberDetail = await (await s.LandlordClient.GetAsync($"/api/v1/invoices/{novemberId}")).DataAsync();
+        Assert.Equal("2026-12-25", novemberDetail.GetProperty("dueDate").GetString());
+        // Hóa đơn đã lập không dời hạn khi đổi cài đặt; danh sách cũng trả dueDate
+        Assert.Equal("2026-11-10", (await (await s.LandlordClient.GetAsync($"/api/v1/invoices/{octoberId}")).DataAsync()).GetProperty("dueDate").GetString());
+        var invoices = await (await s.LandlordClient.GetAsync("/api/v1/invoices?period=2026-11")).DataAsync();
+        Assert.Equal("2026-12-25", invoices.GetProperty("items")[0].GetProperty("dueDate").GetString());
     }
 }

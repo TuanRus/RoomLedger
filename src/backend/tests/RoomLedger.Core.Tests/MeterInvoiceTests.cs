@@ -9,7 +9,7 @@ namespace RoomLedger.Core.Tests;
  * Test luật chỉ số và hóa đơn BR-20 đến BR-24.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public class MeterInvoiceTests
 {
@@ -58,6 +58,20 @@ public class MeterInvoiceTests
         var ex = Assert.Throws<BadRequestException>(() => InvoiceService.EnsurePeriodStarted("2026-12", new DateOnly(2026, 11, 30)));
         Assert.Equal(ErrorCodes.InvalidPeriod, ex.ErrorCode);
     }
+
+    [Theory]
+    [InlineData("2026-11", 10, 2026, 12, 10)]
+    [InlineData("2026-12", 10, 2027, 1, 10)]
+    [InlineData("2027-01", 28, 2027, 2, 28)]
+    [InlineData("2026-11", 1, 2026, 12, 1)]
+    public void DueDate_IsDueDayOfTheMonthAfterThePeriod(string period, int dueDay, int year, int month, int day) =>
+        Assert.Equal(new DateOnly(year, month, day), InvoiceService.DueDate(period, dueDay));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(29)]
+    public void DueDate_RejectsDayOutsideOneToTwentyEight(int dueDay) =>
+        Assert.Throws<ValidationException>(() => InvoiceService.DueDate("2026-11", dueDay));
 
     [Fact]
     public void InvoiceLifecycle_DisputedCannotBePaid()

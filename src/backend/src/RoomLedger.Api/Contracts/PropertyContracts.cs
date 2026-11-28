@@ -12,7 +12,7 @@ public record CreatePropertyRequest(string? Name, string? Address, long? Electri
  * Nhà trọ trả về cho chủ nhà.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public record PropertyResponse(
     Guid PropertyId,
@@ -21,5 +21,6 @@ public record PropertyResponse(
     long ElectricityRate,
     long WaterRate,
     long ServiceFee,
+    int PaymentDueDay,
     int RoomCount,
     DateTimeOffset CreatedAt);
