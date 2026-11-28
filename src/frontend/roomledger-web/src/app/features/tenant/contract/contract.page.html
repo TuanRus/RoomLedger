@@ -6,14 +6,38 @@
 @let d = decision();
 
 <ng-template #scan>
+<div class="scan-col">
   @if (c.scanUrl) {
     <button type="button" class="scan" (click)="openScan()" aria-label="Phóng to trang 1 bản scan hợp đồng">
-      <img [ngSrc]="c.scanUrl" width="900" height="1270" [alt]="'Trang 1 bản scan hợp đồng thuê phòng ' + c.roomCode" priority>
+      @if (store.sample) {
+        <img [ngSrc]="c.scanUrl" width="900" height="1270" [alt]="'Trang 1 bản scan hợp đồng thuê phòng ' + c.roomCode" priority>
+      } @else {
+        <img [src]="c.scanUrl" width="900" height="1270" [alt]="'Trang 1 bản scan hợp đồng thuê phòng ' + c.roomCode">
+      }
       <span class="tag">{{ store.sample ? 'Trang 1/' + c.pages : c.pages + ' tệp' }} · bấm để phóng to</span>
     </button>
-  } @else {
+  }
+  @if (!viewport.isPhone()) {
+    @for (f of pdfs(); track f.url) {
+      <iframe class="pdf" [src]="f.embed" [title]="'Bản scan hợp đồng ' + c.roomCode + ' (' + f.name + ')'"></iframe>
+    }
+  }
+  @if (docs().length) {
+    <ul class="files" aria-label="Các tệp bản scan hợp đồng">
+      @for (f of docs(); track f.url) {
+        <li>
+          <a class="file" [href]="f.url" target="_blank" rel="noopener" [attr.aria-label]="'Mở ' + f.name + ' trong thẻ mới'">
+            <app-icon name="i-doc" />
+            <span class="grow"><b>{{ f.name }}</b><span class="small muted">{{ size(f.size) }} · bấm để mở bản scan</span></span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+  @if (!c.scanUrl && !docs().length) {
     <p class="small muted">Chưa có bản scan để xem trực tiếp.</p>
   }
+</div>
 </ng-template>
 
 <ng-template #terms>
@@ -102,7 +126,11 @@
       <h2>Hợp đồng {{ c.roomCode }} · trang 1/{{ c.pages }}</h2>
       <button type="button" class="iconbtn" aria-label="Đóng" (click)="closeScan()"><app-icon name="i-x" /></button>
     </div>
-    <img [ngSrc]="c.scanUrl" width="900" height="1270" alt="Trang 1 bản scan hợp đồng, phóng to">
+    @if (store.sample) {
+      <img [ngSrc]="c.scanUrl" width="900" height="1270" alt="Trang 1 bản scan hợp đồng, phóng to">
+    } @else {
+      <img [src]="c.scanUrl" width="900" height="1270" alt="Trang 1 bản scan hợp đồng, phóng to">
+    }
   </dialog>
 }
 } @else {

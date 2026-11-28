@@ -11,6 +11,14 @@ type TenancyVersionResponse = components['schemas']['TenancyVersionResponse'];
  * The tenant's contract (TN-10). Sample data by default; in API mode GET /tenancies/{id} gives the
  * version with its terms and files, and POST /tenancies/{id}/versions/{v}/confirm sends CONFIRM or REJECT + reason.
  */
+/** One file of the scanned contract (image or PDF), opened in a new tab. */
+export interface TenantScanFile {
+  name: string;
+  url: string;
+  isImage: boolean;
+  size: number;
+}
+
 export interface TenantContract {
   roomCode: string;
   propertyName: string;
@@ -18,6 +26,8 @@ export interface TenantContract {
   scanUrl: string;
   /** Number of files of the version. */
   pages: number;
+  /** Every uploaded file that has a download link (PDF scans have no image preview). */
+  files: TenantScanFile[];
   monthlyRent: number;
   deposit: number;
   startDate: string;
@@ -81,6 +91,9 @@ export function toTenantContract(t: TenancyDetailResponse): { contract: TenantCo
       propertyName: t.propertyName ?? '',
       scanUrl: files.find((f) => f.contentType?.startsWith('image/') && f.url)?.url ?? '',
       pages: files.length,
+      files: files
+        .filter((f) => !!f.url)
+        .map((f) => ({ name: f.fileName ?? 'Bản scan', url: f.url!, isImage: !!f.contentType?.startsWith('image/'), size: f.size ?? 0 })),
       monthlyRent: termNumber(v, 'monthlyRent'),
       deposit: termNumber(v, 'deposit'),
       startDate: termDate(v, 'startDate'),
@@ -107,6 +120,7 @@ export class TenantContractStore {
           propertyName: 'Nhà trọ Cô Lan',
           scanUrl: 'sample/contract-p1.jpg',
           pages: 2,
+          files: [],
           monthlyRent: 2_500_000,
           deposit: 3_000_000,
           startDate: '01/03/2026',

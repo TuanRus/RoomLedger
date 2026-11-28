@@ -1,10 +1,12 @@
 import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, OnInit, inject, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { FormField, form, validate } from '@angular/forms/signals';
+import { DomSanitizer } from '@angular/platform-browser';
 
 import { Viewport } from '../../../core/layout/viewport';
 import { VndPipe } from '../../../shared/pipes/format.pipes';
 import { Icon } from '../../../shared/ui/icon';
+import { fileSize } from '../../landlord/contracts/contracts.model';
 import { REASON_MIN, TenantContractStore } from './tenant-contract.store';
 
 /**
@@ -26,6 +28,23 @@ export class TenantContractPage implements OnInit {
   protected readonly contract = this.store.contract;
   protected readonly decision = this.store.decision;
   protected readonly min = REASON_MIN;
+  protected readonly size = fileSize;
+  private readonly sanitizer = inject(DomSanitizer);
+  /**
+   * PDF scans embedded with the browser's own PDF viewer (whole document, its page buttons) on a computer.
+   * Phones rarely render a PDF inside a page, so there they only get the "open in a new tab" card below.
+   * Only links from the API (https presigned S3, or same-origin local dev) are trusted.
+   */
+  protected readonly pdfs = computed(() =>
+    (this.contract()?.files ?? [])
+      .filter((f) => !f.isImage && (f.url.startsWith('https://') || f.url.startsWith('/')))
+      .map((f) => ({ ...f, embed: this.sanitizer.bypassSecurityTrustResourceUrl(`${f.url}#view=FitH`) })),
+  );
+  /** Files without a preview (PDF), plus extra images after the first: opened in a new tab. */
+  protected readonly docs = computed(() => {
+    const c = this.contract();
+    return c ? c.files.filter((f) => !f.isImage || f.url !== c.scanUrl) : [];
+  });
 
   /** "Không đúng" was pressed: show the reason field. */
   protected readonly rejecting = signal(false);

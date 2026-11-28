@@ -35,8 +35,19 @@ describe('toTenantContract', () => {
     expect(r?.decision).toEqual({ status: 'AWAITING_CONFIRM' });
     expect(r?.contract).toEqual({
       roomCode: 'P.204', propertyName: 'Nhà trọ', scanUrl: 'https://files.test/p1.jpg', pages: 2,
+      files: [
+        { name: 'p1.jpg', url: 'https://files.test/p1.jpg', isImage: true, size: 1 },
+        { name: 'p2.pdf', url: 'https://files.test/p2.pdf', isImage: false, size: 1 },
+      ],
       monthlyRent: 3500000, deposit: 7000000, startDate: '01/08/2026', endDate: '01/08/2027', electricityRate: 3500, waterRate: 18000,
     });
+  });
+
+  it('lists a PDF-only scan so the tenant can open it', () => {
+    const pdfOnly = { ...awaiting, files: [{ fileId: 'f3', fileName: 'hop-dong.pdf', contentType: 'application/pdf', size: 98000, url: 'https://files.test/hd.pdf' }] };
+    const c = toTenantContract(tenancy([pdfOnly]))?.contract;
+    expect(c?.scanUrl).toBe('');
+    expect(c?.files).toEqual([{ name: 'hop-dong.pdf', url: 'https://files.test/hd.pdf', isImage: false, size: 98000 }]);
   });
 
   it('falls back to the locked version, and reads a rejection', () => {
