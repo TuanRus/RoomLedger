@@ -95,16 +95,30 @@ export class TenantInvoiceStore {
     this.load();
   }
 
-  /** (Re)loads the invoices from the API; does nothing with sample data. A load still running is cancelled. */
-  load(): void {
+  /**
+   * Reads the list again when a tenant page opens, so an invoice the landlord sent or marked paid since the last read
+   * shows up without signing in again. The rows on screen stay while it reads; a failed refresh keeps them.
+   */
+  refresh(): void {
+    if (!this.api || this.status() === 'loading') return;
+    this.load(this.status() === 'ready');
+  }
+
+  /**
+   * (Re)loads the invoices from the API; does nothing with sample data. A load still running is cancelled.
+   * `quiet`: keep the page as it is while reading (no 'loading' state, detail reads under way go on).
+   */
+  load(quiet = false): void {
     const api = this.api;
     if (!api) return;
     this.loading?.unsubscribe();
-    this.detailSubs.forEach((sub) => sub.unsubscribe());
-    this.detailSubs.clear();
-    this.issues.set(new Map());
-    this.status.set('loading');
-    this.error.set(null);
+    if (!quiet) {
+      this.detailSubs.forEach((sub) => sub.unsubscribe());
+      this.detailSubs.clear();
+      this.issues.set(new Map());
+      this.status.set('loading');
+      this.error.set(null);
+    }
     this.loading = api
       .get<PagedResult<InvoiceResponse>>('/invoices', { limit: HISTORY_LIMIT })
       .pipe(
@@ -115,12 +129,14 @@ export class TenantInvoiceStore {
           const known = this.loaded();
           const toRead = wanted.filter((r) => !this.isFresh(known.get(r.invoiceId), r));
           const details$ = toRead.length ? forkJoin(toRead.map((r) => api.get<InvoiceDetailResponse>(`/invoices/${r.invoiceId}`))) : of<InvoiceDetailResponse[]>([]);
-          return details$.pipe(map((details) => ({ rows, known, details })));
+          return details$.pipe(map((details) => ({ rows, details })));
         }),
       )
       .subscribe({
-        next: ({ rows, known, details }) => {
+        next: ({ rows, details }) => {
           const read = new Map(details.map((d) => [d.invoiceId ?? '', toInvoiceDetail(d)]));
+          // Details read while the list was on its way count too.
+          const known = this.loaded();
           const next = new Map<string, InvoiceDetail>();
           for (const r of rows) {
             const d = read.get(r.invoiceId) ?? (this.isFresh(known.get(r.invoiceId), r) ? known.get(r.invoiceId) : undefined);
@@ -128,9 +144,11 @@ export class TenantInvoiceStore {
           }
           this.listed.set(rows);
           this.loaded.set(next);
+          this.error.set(null);
           this.status.set('ready');
         },
         error: (err: unknown) => {
+          if (quiet) return;
           this.error.set(err instanceof Error ? err.message : 'Không tải được hóa đơn.');
           this.status.set('error');
         },
