@@ -18,7 +18,7 @@ describe('RoomsStore with the API', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 25));
+    vi.setSystemTime(new Date(2026, 10, 15));
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DATA_SOURCE, useValue: 'api' }, { provide: API_BASE_URL, useValue: BASE }],
     });
@@ -112,6 +112,33 @@ describe('RoomsStore with the API', () => {
     expect(result).toEqual({ email: 'ngoc.han@vidu.vn', startDate: null, expiresAt: '2026-11-28T10:00:00+07:00' });
     expect(store.byId('r2')?.invite?.email).toBe('ngoc.han@vidu.vn');
     http.expectOne(`${BASE}/properties/p1/rooms?limit=100`).flush(ok({ items: [] }));
+  });
+
+  it('adds a room: posts the code and rent, bumps the room count and reads the rooms again', () => {
+    expect(store.canAddRooms()).toBe(true);
+    expect(store.noRooms()).toBe(false);
+    let created: unknown;
+    store.createRoom(' P.104 ', 2_700_000).subscribe((r) => (created = r));
+    const post = http.expectOne(`${BASE}/properties/p1/rooms`);
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual({ code: 'P.104', monthlyRent: 2_700_000, areas: [] });
+    post.flush(ok({ roomId: 'r4', code: 'P.104', monthlyRent: 2_700_000, status: 'VACANT', displayStatus: 'VACANT' }));
+    expect(created).toMatchObject({ roomId: 'r4' });
+    http.expectOne(`${BASE}/properties/p1/rooms?limit=100`).flush(
+      ok({ items: [{ roomId: 'r4', code: 'P.104', monthlyRent: 2_700_000, status: 'VACANT', displayStatus: 'VACANT' }] }),
+    );
+    expect(store.byId('r4')?.code).toBe('P.104');
+  });
+
+  it('passes the server message when the room code is taken and keeps the list', () => {
+    let message = '';
+    store.createRoom('P.101', 2_500_000).subscribe({ error: (e: Error) => (message = e.message) });
+    http.expectOne(`${BASE}/properties/p1/rooms`).flush(
+      { success: false, message: 'Mã phòng đã tồn tại', errorCode: 'CONFLICT', traceId: 't' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(message).toBe('Mã phòng đã tồn tại');
+    expect(store.rooms()).toHaveLength(3);
   });
 
   it('passes the server message when the invite is refused', () => {

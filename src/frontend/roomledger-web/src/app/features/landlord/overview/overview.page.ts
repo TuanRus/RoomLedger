@@ -2,9 +2,11 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { MeterReviewStore, deltaOf, stateOf } from '../../../core/data/meter-review.store';
+import { LandlordPropertyStore } from '../../../core/data/landlord-property.store';
 import { Viewport } from '../../../core/layout/viewport';
 import { PeriodPipe, VndPipe } from '../../../shared/pipes/format.pipes';
 import { Icon } from '../../../shared/ui/icon';
+import { CreatePropertyForm } from '../shared/create-property-form';
 import { LoadState } from '../shared/load-state';
 import { LandlordDisputesStore } from '../disputes/data/disputes.store';
 import { LandlordInvoicesStore } from '../invoices/data/invoices.store';
@@ -37,13 +39,14 @@ function roomList(codes: string[]): string {
  */
 @Component({
   selector: 'app-landlord-overview-page',
-  imports: [RouterLink, Icon, LoadState, PeriodPipe, VndPipe],
+  imports: [RouterLink, Icon, CreatePropertyForm, LoadState, PeriodPipe, VndPipe],
   templateUrl: './overview.page.html',
   styleUrl: './overview.page.scss',
 })
 export class LandlordOverviewPage {
   protected readonly store = inject(OverviewStore);
   protected readonly viewport = inject(Viewport);
+  protected readonly property = inject(LandlordPropertyStore);
   private readonly meters = inject(MeterReviewStore);
   private readonly invoices = inject(LandlordInvoicesStore);
   private readonly disputes = inject(LandlordDisputesStore);
@@ -147,4 +150,9 @@ export class LandlordOverviewPage {
     }
     return items;
   });
+
+  /** The first property exists: the property store is already reloading, so read the rest of the dashboard again. */
+  protected onPropertyCreated(): void {
+    this.store.reload();
+  }
 }

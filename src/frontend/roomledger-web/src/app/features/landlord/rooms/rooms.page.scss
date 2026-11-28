@@ -11,7 +11,7 @@
 .rooms { grid-template-columns: minmax(0, 1fr) 400px; }
 .tablewrap { overflow-x: auto; }
 .table tbody tr { cursor: pointer; }
-.table td.act { width: 52px; padding: 2px 4px; }
+.table td.act { width: 52px; padding: 2px 4px; white-space: nowrap; text-align: right; }
 .room { all: unset; cursor: pointer; display: block; }
 .room:focus-visible, .iconbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 .iconbtn { cursor: pointer; color: var(--ink-2); }
@@ -50,3 +50,4 @@ input[type='date'].input { font: var(--t-16) var(--sans); }
 .m-empty { padding: 20px 16px; }
 .m-detail { padding-bottom: 8px; }
 .m-detail .kv dd { text-align: right; }
+.add { margin-bottom: 20px; max-width: 480px; }

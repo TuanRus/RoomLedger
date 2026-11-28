@@ -30,3 +30,8 @@
   .q-go { display: none; }
   .q-val { font-size: var(--t-16); }
 }
+
+.steps { margin: 0 0 20px; padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); }
+.steps a { color: var(--ink); text-underline-offset: 3px; }
+.next { display: grid; gap: 12px; justify-items: start; margin-bottom: 20px; }
+.next h2, .next p { margin: 0; }

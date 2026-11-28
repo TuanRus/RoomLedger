@@ -3,11 +3,13 @@ import { Component, computed, effect, inject, linkedSignal, signal, untracked } 
 import { FormField, email, form, required } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 
+import { RoomResponse } from '../../../core/data/landlord-property.store';
 import { Viewport } from '../../../core/layout/viewport';
 import { DayPipe, NumPipe, PeriodPipe, StampPipe, VndPipe } from '../../../shared/pipes/format.pipes';
 import { DateField } from '../../../shared/ui/date-field';
 import { Icon } from '../../../shared/ui/icon';
 import { StatusChip } from '../../../shared/ui/status-chip';
+import { AddRoomForm } from './add-room-form';
 import { LoadState } from '../shared/load-state';
 import { ContractState, PendingInvite, RoomFilter, RoomRow } from './data/rooms.models';
 import { INVITE_HOURS, RoomsStore, isOccupied, matchesFilter, matchesQuery } from './data/rooms.store';
@@ -41,7 +43,7 @@ function day(iso: string | null): string {
 /** LL-03 (computer) and its phone layout: rooms, tenants, contract and reading state, invite a tenant to an empty room. */
 @Component({
   selector: 'app-rooms-page',
-  imports: [NgTemplateOutlet, RouterLink, FormField, Icon, LoadState, StatusChip, NumPipe, PeriodPipe, StampPipe, VndPipe, DayPipe, DateField],
+  imports: [NgTemplateOutlet, RouterLink, FormField, AddRoomForm, Icon, LoadState, StatusChip, NumPipe, PeriodPipe, StampPipe, VndPipe, DayPipe, DateField],
   templateUrl: './rooms.page.html',
   styleUrl: './rooms.page.scss',
 })
@@ -83,6 +85,9 @@ export class RoomsPage {
 
   /** Invite just sent from this screen, shown as the success state. */
   protected readonly sent = signal<{ roomId: string; invite: PendingInvite } | null>(null);
+
+  /** API: the "Thêm phòng" form is open. */
+  protected readonly adding = signal(false);
 
   protected readonly inviteModel = signal({ email: '', startDate: this.store.sample ? DEFAULT_START : '' });
   protected readonly inviteForm = form(this.inviteModel, (p) => {
@@ -136,6 +141,12 @@ export class RoomsPage {
         this.inviteError.set(err instanceof Error ? err.message : 'Chưa gửi được lời mời, thử lại sau.');
       },
     });
+  }
+
+  /** A room was added: close the form and open the new room, where "Mời người thuê" is. */
+  protected onRoomCreated(room: RoomResponse): void {
+    this.adding.set(false);
+    if (room.roomId) this.select(room.roomId);
   }
 
   protected roomState(room: RoomRow): [Tone, string, string] {

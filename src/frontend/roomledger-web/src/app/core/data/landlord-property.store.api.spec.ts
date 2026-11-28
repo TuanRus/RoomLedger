@@ -10,7 +10,7 @@ const ok = (data: unknown) => ({ success: true, message: 'OK', data });
 
 function setup(source: 'sample' | 'api') {
   vi.useFakeTimers();
-  vi.setSystemTime(new Date(2026, 10, 25));
+  vi.setSystemTime(new Date(2026, 10, 15));
   TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting(), { provide: DATA_SOURCE, useValue: source }, { provide: API_BASE_URL, useValue: BASE }],
   });
@@ -40,6 +40,37 @@ describe('LandlordPropertyStore with the API', () => {
     expect(store.tenantNameByRoomId().has('b')).toBe(false);
     expect(store.roomByCode().get('P.102')?.roomId).toBe('b');
     expect(store.missing()).toBe(false);
+    http.verify();
+  });
+
+  it('creates the first property, then reloads the property and its rooms', () => {
+    const { store, http } = setup('api');
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [] }));
+    expect(store.missing()).toBe(true);
+
+    const body = { name: 'Nhà trọ Hoa', address: '12 Lê Lợi', electricityRate: 3500, waterRate: 18000, serviceFee: 0 };
+    let created: string | undefined;
+    store.createProperty(body).subscribe((p) => (created = p.propertyId));
+    const post = http.expectOne(`${BASE}/properties`);
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual(body);
+    post.flush(ok({ propertyId: 'p1', ...body, roomCount: 0 }));
+
+    expect(created).toBe('p1');
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [{ propertyId: 'p1', ...body, roomCount: 0 }] }));
+    http.expectOne(`${BASE}/properties/p1/rooms?limit=100`).flush(ok({ items: [] }));
+    expect(store.missing()).toBe(false);
+    expect(store.propertyId()).toBe('p1');
+    http.verify();
+  });
+
+  it('passes the server message when creating the property fails and does not reload', () => {
+    const { store, http } = setup('api');
+    http.expectOne(`${BASE}/properties?limit=1`).flush(ok({ items: [] }));
+    let message = '';
+    store.createProperty({ name: 'x', address: 'y', electricityRate: 1, waterRate: 1 }).subscribe({ error: (e: Error) => (message = e.message) });
+    http.expectOne(`${BASE}/properties`).flush({ success: false, message: 'Tên nhà trọ không hợp lệ', errorCode: 'VALIDATION_ERROR' }, { status: 400, statusText: 'Bad Request' });
+    expect(message).toBe('Tên nhà trọ không hợp lệ');
     http.verify();
   });
 
@@ -138,9 +169,14 @@ describe('LandlordPropertyStore with sample data', () => {
 });
 
 describe('periods', () => {
-  it('reviews the month before today and counts back over a year end', () => {
+  it('reviews last month until the 24th, this month from the 25th, and counts back over a year end', () => {
     expect(reviewPeriod(new Date(2026, 11, 2))).toBe('2026-11');
     expect(reviewPeriod(new Date(2027, 0, 2))).toBe('2026-12');
+    expect(reviewPeriod(new Date(2026, 10, 24))).toBe('2026-10');
+    expect(reviewPeriod(new Date(2026, 10, 25))).toBe('2026-11');
+    expect(reviewPeriod(new Date(2026, 10, 28))).toBe('2026-11');
+    expect(reviewPeriod(new Date(2026, 11, 31))).toBe('2026-12');
+    expect(reviewPeriod(new Date(2027, 0, 24))).toBe('2026-12');
     expect(periodBefore('2026-11')).toBe('2026-10');
     expect(periodBefore('2026-01')).toBe('2025-12');
   });

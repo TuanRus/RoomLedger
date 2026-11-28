@@ -19,7 +19,7 @@ Sample data: `src/app/core/data/sample-ledger.ts`. View types: `src/app/core/dat
 (`pnpm start:local-api` against the backend's LocalDev mode, or the production build). Fields below that the API
 does not send yet are left empty in API mode: digit crop, 3-period average and history, captured at,
 payment details. Without the 3-period average, bulk approval offers every pending reading at or above
-the previous value. The landlord's first property is used and the review period is last month. Meter approvals are
+the previous value. The landlord's first property is used and the review period is last month until the 24th and the current month from the 25th (reviewPeriod). Meter approvals are
 sent (`PATCH /meter-readings/{id}` with `{ value, confirm: true }`) only after the 10-second undo window, because a
 confirmed reading cannot be reopened. Review reasons from the contract (`LOW_CONFIDENCE`, `LOWER_THAN_PREVIOUS`,
 `UNUSUAL_USAGE`, `AI_FAILED`): a flagged reading with no value shows as "Không đọc được", one with a value as
