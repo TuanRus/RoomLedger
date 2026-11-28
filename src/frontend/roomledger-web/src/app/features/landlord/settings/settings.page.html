@@ -8,9 +8,9 @@
 <form novalidate (submit)="$event.preventDefault(); save()">
   <div class="top">
     <div>
-      <h1>Đơn giá và kỳ thu</h1>
+      <h1>Đơn giá và ngày thu</h1>
       @if (store.sample) {
-        <p class="sub">Áp dụng cho hóa đơn từ kỳ {{ store.nextPeriod | period }}. Hóa đơn đã tạo không đổi.</p>
+        <p class="sub">Áp dụng cho hóa đơn từ tháng {{ store.nextPeriod | period }}. Hóa đơn đã tạo không đổi.</p>
       } @else {
         <p class="sub">Đơn giá điện nước, phí dịch vụ và tiền phòng của nhà trọ.</p>
       }
@@ -27,7 +27,7 @@
     @if (store.saveError(); as saveErr) {
       <div class="banner warn msg" role="alert"><app-icon name="i-alert" /><span>{{ saveErr }}</span></div>
     } @else if (status() === 'saved' && !dirty()) {
-      <div class="banner ok msg"><app-icon name="i-check-c" /><span>Đã lưu lúc {{ savedAt() }}.@if (store.sample) { Giá mới áp dụng từ kỳ {{ store.nextPeriod | period }}. }</span></div>
+      <div class="banner ok msg"><app-icon name="i-check-c" /><span>Đã lưu lúc {{ savedAt() }}.@if (store.sample) { Giá mới áp dụng từ tháng {{ store.nextPeriod | period }}. }</span></div>
     } @else if (status() === 'invalid' && f().invalid()) {
       <div class="banner warn msg"><app-icon name="i-alert" /><span>Chưa lưu được. Sửa các ô báo đỏ rồi bấm Lưu thay đổi.</span></div>
     }
@@ -71,19 +71,19 @@
 
       @if (!store.sample) {
         <section class="card stack" aria-labelledby="h-cycle">
-          <h2 id="h-cycle">Kỳ thu</h2>
+          <h2 id="h-cycle">Ngày thu tiền</h2>
           <div class="field">
             <label for="p-d2">Hạn thanh toán</label>
             <select id="p-d2" class="input" [formField]="f.dueDay" aria-describedby="p-d2-h">
               @for (d of dueDays; track d) { <option [value]="'' + d">Ngày {{ d }} hằng tháng</option> }
             </select>
-            <span class="help" id="p-d2-h">Hóa đơn kỳ tháng này có hạn vào ngày đó của tháng sau. Áp dụng cho hóa đơn lập sau khi lưu.</span>
+            <span class="help" id="p-d2-h">Hóa đơn tháng này có hạn vào ngày đó của tháng sau. Áp dụng cho hóa đơn lập sau khi lưu.</span>
           </div>
           <p class="muted">Ngày ghi chỉ số và nhắc ghi chỉ số: chưa có dữ liệu.</p>
         </section>
       } @else {
       <section class="card stack" aria-labelledby="h-cycle">
-        <h2 id="h-cycle">Kỳ thu</h2>
+        <h2 id="h-cycle">Ngày thu tiền</h2>
         <div class="field">
           <label for="p-d1">Ngày ghi chỉ số</label>
           <select id="p-d1" class="input" [formField]="f.readingStartDay">
@@ -107,7 +107,7 @@
       }
 
       @if (changes.length) {
-        <div class="banner info"><app-icon name="i-info" /><span>Đổi {{ changes.join(' và ') }} sẽ áp dụng cho <b>{{ store.occupiedRooms() }} phòng</b> từ kỳ {{ store.nextPeriod | period }}. Người thuê được báo trong hóa đơn tiếp theo.</span></div>
+        <div class="banner info"><app-icon name="i-info" /><span>Đổi {{ changes.join(' và ') }} sẽ áp dụng cho <b>{{ store.occupiedRooms() }} phòng</b> từ tháng {{ store.nextPeriod | period }}. Người thuê được báo trong hóa đơn tiếp theo.</span></div>
       }
     </div>
 

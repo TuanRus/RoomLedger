@@ -34,7 +34,7 @@ export const routes: Routes = [
       { path: 'invoices', title: t('Hóa đơn'), loadComponent: () => import('./features/landlord/invoices/invoices.page').then((m) => m.LandlordInvoicesPage) },
       { path: 'contracts', title: t('Hợp đồng'), loadComponent: () => import('./features/landlord/contracts/contracts.page').then((m) => m.ContractsPage) },
       { path: 'disputes', title: t('Khiếu nại'), loadComponent: () => import('./features/landlord/disputes/disputes.page').then((m) => m.LandlordDisputesPage) },
-      { path: 'settings', title: t('Đơn giá và kỳ thu'), loadComponent: () => import('./features/landlord/settings/settings.page').then((m) => m.SettingsPage) },
+      { path: 'settings', title: t('Đơn giá và ngày thu'), loadComponent: () => import('./features/landlord/settings/settings.page').then((m) => m.SettingsPage) },
     ],
   },
   {

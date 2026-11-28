@@ -16,7 +16,7 @@ export const LANDLORD_SHELL: ShellConfig = {
     { path: 'disputes', icon: 'i-talk', label: 'Khiếu nại' },
     { path: 'rooms', icon: 'i-door', label: 'Phòng' },
     { path: 'contracts', icon: 'i-doc', label: 'Hợp đồng' },
-    { path: 'settings', icon: 'i-settings', label: 'Đơn giá và kỳ thu' },
+    { path: 'settings', icon: 'i-settings', label: 'Đơn giá và ngày thu' },
   ],
 };
 
