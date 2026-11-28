@@ -1,31 +1,19 @@
 import { inject } from '@angular/core';
 import { HttpInterceptorFn } from '@angular/common/http';
-import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { switchMap } from 'rxjs';
+import { from, switchMap } from 'rxjs';
 
 import { API_BASE_URL, isApiRequest } from '../api/api.config';
+import { AuthService } from './auth.service';
 
+/** Adds the Cognito ID token to RoomLedger API requests (API Gateway's Cognito authorizer reads the ID token). */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const oidc = inject(OidcSecurityService);
+  const auth = inject(AuthService);
 
-  // Only attach the ID token to RoomLedger API requests.
   if (!isApiRequest(req.url, inject(API_BASE_URL))) {
     return next(req);
   }
 
-  return oidc.getIdToken().pipe(
-    switchMap((idToken) => {
-      if (!idToken) {
-        return next(req);
-      }
-
-      return next(
-        req.clone({
-          setHeaders: {
-            Authorization: `Bearer ${idToken}`,
-          },
-        }),
-      );
-    }),
+  return from(auth.idToken()).pipe(
+    switchMap((idToken) => (idToken ? next(req.clone({ setHeaders: { Authorization: `Bearer ${idToken}` } })) : next(req))),
   );
 };

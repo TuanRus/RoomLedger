@@ -10,10 +10,12 @@ export interface Environment {
    * your own machine with LocalDev__Enabled=true; never true in a deployed build.
    */
   localDev: boolean;
+  /**
+   * Cognito users pool (landlord, tenant) and its web app client, from the outputs UsersPoolId and UsersClientId
+   * of the stack roomledger-{stage}-auth. The client only allows SRP sign-in, so the app signs in itself (no Hosted UI).
+   */
   cognito: {
-    authority: string;
+    userPoolId: string;
     clientId: string;
-    hostedUiDomain: string;
-    scope: string;
   };
 }
