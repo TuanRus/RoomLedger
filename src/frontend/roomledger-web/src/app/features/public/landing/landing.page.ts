@@ -23,6 +23,9 @@ export class LandingPage {
   /** The /preview route only exists with sample data or in LocalDev (see app.routes.ts). */
   protected readonly showPreview = environment.localDev || environment.dataSource === 'sample';
 
+  /** The sample invite token only exists with sample data; real tenants open the link from their email. */
+  protected readonly sample = environment.dataSource === 'sample';
+
   private readonly document = inject(DOCUMENT);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
