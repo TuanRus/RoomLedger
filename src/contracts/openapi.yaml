@@ -777,6 +777,7 @@ components:
         electricityRate: { $ref: "#/components/schemas/Money" }
         waterRate: { $ref: "#/components/schemas/Money" }
         serviceFee: { $ref: "#/components/schemas/Money" }
+        paymentDueDay: { type: integer, minimum: 1, maximum: 28, description: "Ngày hạn thanh toán hàng tháng; hóa đơn kỳ M có hạn vào ngày này của tháng M+1" }
         roomCount: { type: integer }
         createdAt: { type: string, format: date-time }
     UpdatePropertyRequest:
@@ -786,6 +787,7 @@ components:
         electricityRate: { type: integer, format: int64, minimum: 1, description: VND/kWh }
         waterRate: { type: integer, format: int64, minimum: 1, description: VND/m³ }
         serviceFee: { type: integer, format: int64, minimum: 0 }
+        paymentDueDay: { type: integer, minimum: 1, maximum: 28, description: "Ngày hạn thanh toán hàng tháng, áp cho hóa đơn lập sau đó" }
     UpdatePaymentInfoRequest:
       type: object
       required: [bankName, accountNumber, accountHolder]
@@ -1048,6 +1050,7 @@ components:
         total: { $ref: "#/components/schemas/Money" }
         sentAt: { type: string, format: date-time, nullable: true }
         paidAt: { type: string, format: date-time, nullable: true }
+        dueDate: { type: string, format: date, nullable: true, description: "Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ" }
     UtilityLine:
       type: object
       properties:
@@ -1075,6 +1078,7 @@ components:
         total: { $ref: "#/components/schemas/Money" }
         sentAt: { type: string, format: date-time, nullable: true }
         paidAt: { type: string, format: date-time, nullable: true }
+        dueDate: { type: string, format: date, nullable: true, description: "Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ" }
         disputes: { type: array, items: { $ref: "#/components/schemas/DisputeResponse" } }
         payment: { type: object, allOf: [{ $ref: "#/components/schemas/PaymentResponse" }], nullable: true, description: "Thông tin chuyển khoản của nhà trọ; null khi chủ nhà chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản" }
     CreateDisputeRequest:

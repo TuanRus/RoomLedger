@@ -18,7 +18,7 @@ Sample data: `src/app/core/data/sample-ledger.ts`. View types: `src/app/core/dat
 **Status (2026-11-25):** both stores above call the API when `environment.dataSource` is `'api'`
 (`pnpm start:local-api` against the backend's LocalDev mode, or the production build). Fields below that the API
 does not send yet are left empty in API mode: digit crop, 3-period average and history, captured at,
-due date and payment details. Without the 3-period average, bulk approval offers every pending reading at or above
+payment details. Without the 3-period average, bulk approval offers every pending reading at or above
 the previous value. The landlord's first property is used and the review period is last month. Meter approvals are
 sent (`PATCH /meter-readings/{id}` with `{ value, confirm: true }`) only after the 10-second undo window, because a
 confirmed reading cannot be reopened. Review reasons from the contract (`LOW_CONFIDENCE`, `LOWER_THAN_PREVIOUS`,
@@ -44,13 +44,9 @@ sample data or LocalDev.
 - **Captured at** (when the landlord took the photo): shown as "bạn chụp 08:14, 01/12/2026".
 - **Review reason values**: the frontend treats `reviewReason = "AI_UNREADABLE"` (with no value) as "Không đọc được" and any other `needsReview` reading as "Bất thường". Please confirm the real reason codes.
 
-### Tenant invoice (`InvoiceDetailResponse`)
-
-- **Due date** (`hạn thanh toán`): not in the response; the receipt shows "Hạn 10/12".
-
 ### Landlord invoices (LL-05, LL-05b/c/d)
 
-- Due date, last reminder time, and a correction record (what changed, from/to, when) on invoices.
+- Last reminder time, and a correction record (what changed, from/to, when) on invoices.
 - Endpoints for reminders, for un-marking a paid invoice, and a period summary (counts, draft total, rooms without an invoice).
 
 ### Disputes (LL-08, TN-11, TN-20 / TD-04)
@@ -72,7 +68,7 @@ sample data or LocalDev.
 
 ### Landlord settings and contracts (LL-06, LL-07)
 
-- Property settings: reading days, due day, reading reminder, and the period a price change applies from.
+- Property settings: reading days, reading reminder, and the period a price change applies from.
 - Contract versions: uploaded / rejected dates, change note, an endpoint to send a draft to the tenant, and a version type for re-uploading a corrected initial contract. `TenancyFileResponse` has no page count or thumbnail.
 
 ### Tenant home, meters, contract, account (TD-01, TD-03, TN-02 … TN-12)

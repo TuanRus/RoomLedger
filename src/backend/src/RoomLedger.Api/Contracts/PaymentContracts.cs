@@ -34,10 +34,10 @@ public record PaymentInfoResponse(
 public record PaymentResponse(string BankName, string AccountNumber, string AccountHolder, string TransferNote, string? QrUrl);
 
 /**
- * Body PATCH /properties/{propertyId}: đổi đơn giá mặc định của nhà trọ. Chỉ gửi trường cần đổi.
- * Giá mới áp cho hóa đơn lập sau đó; hóa đơn đã lập giữ nguyên.
+ * Body PATCH /properties/{propertyId}: đổi đơn giá mặc định và ngày hạn thanh toán (1 đến 28) của nhà trọ. Chỉ gửi trường cần đổi.
+ * Giá và ngày hạn mới áp cho hóa đơn lập sau đó; hóa đơn đã lập giữ nguyên.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
-public record UpdatePropertyRequest(long? ElectricityRate, long? WaterRate, long? ServiceFee);
+public record UpdatePropertyRequest(long? ElectricityRate, long? WaterRate, long? ServiceFee, int? PaymentDueDay);

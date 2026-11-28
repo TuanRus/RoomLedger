@@ -215,7 +215,7 @@ public class EndTenancyAppService(AppDbContext db, ICurrentUser user, MeterAppSe
      * là lastRent), hợp đồng → SETTLED, phòng → VACANT; MOVE thì tạo hợp đồng mới ở phòng đích, chờ người thuê xác nhận.
      *
      * @author Tuấn
-     * @version 1.0
+     * @version 1.1
      */
     public async Task<EndTenancyResponse> FinishAsync(Guid tenancyId, FinishEndTenancyRequest req, CancellationToken ct)
     {
@@ -275,6 +275,7 @@ public class EndTenancyAppService(AppDbContext db, ICurrentUser user, MeterAppSe
             Period = finalPeriod,
             ElectricityReadingId = elec.Id,
             WaterReadingId = water.Id,
+            DueDate = InvoiceService.DueDate(finalPeriod, property.PaymentDueDay),
         };
         InvoiceService.Calculate(invoice, new InvoiceInput(
             req.LastRent!.Value,

@@ -466,6 +466,10 @@ namespace RoomLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
                     b.Property<long>("ElectricityAmount")
                         .HasColumnType("bigint")
                         .HasColumnName("electricity_amount");
@@ -870,6 +874,12 @@ namespace RoomLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<int>("PaymentDueDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(10)
+                        .HasColumnName("payment_due_day");
+
                     b.Property<string>("QrKey")
                         .HasColumnType("text")
                         .HasColumnName("qr_key");
@@ -915,7 +925,10 @@ namespace RoomLedger.Infrastructure.Persistence.Migrations
                     b.HasIndex("LandlordId", "CreatedAt", "Id")
                         .HasDatabaseName("ix_property_landlord_id_created_at");
 
-                    b.ToTable("property", (string)null);
+                    b.ToTable("property", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_property_payment_due_day", "payment_due_day BETWEEN 1 AND 28");
+                        });
                 });
 
             modelBuilder.Entity("RoomLedger.Core.Domain.Room", b =>

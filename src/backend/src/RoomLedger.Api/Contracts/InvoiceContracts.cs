@@ -50,7 +50,8 @@ public record InvoiceResponse(
     InvoiceStatus Status,
     long Total,
     DateTimeOffset? SentAt,
-    DateTimeOffset? PaidAt);
+    DateTimeOffset? PaidAt,
+    DateOnly? DueDate);
 
 /**
  * Tiền một loại đồng hồ: chỉ số đầu, cuối, mức dùng, đơn giá, thành tiền, ảnh đồng hồ (presigned GET 5 phút).
@@ -98,6 +99,7 @@ public record InvoiceDetailResponse(
     long Total,
     DateTimeOffset? SentAt,
     DateTimeOffset? PaidAt,
+    DateOnly? DueDate,
     IReadOnlyList<DisputeResponse> Disputes,
     PaymentResponse? Payment);
 

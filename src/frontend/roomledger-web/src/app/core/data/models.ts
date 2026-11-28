@@ -48,7 +48,7 @@ export type ReviewState = 'pending' | 'abnormal' | 'unreadable' | 'unrecorded' |
 
 export type UtilityLine = Required<Schemas['UtilityLine']>;
 
-/** InvoiceDetailResponse with required fields, plus dueDate which the contract does not carry yet (null from the API). */
+/** InvoiceDetailResponse with required fields; dueDate "YYYY-MM-DD" is null for old invoices. */
 export interface InvoiceDetail {
   invoiceId: string;
   roomCode: string;

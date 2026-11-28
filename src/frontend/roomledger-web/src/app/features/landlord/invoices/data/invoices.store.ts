@@ -69,7 +69,7 @@ export function toSummaryInvoice(i: InvoiceResponse): LandlordInvoice {
     total: i.total ?? 0,
     sentAt: i.sentAt ?? null,
     paidAt: i.paidAt ?? null,
-    dueDate: null,
+    dueDate: i.dueDate ?? null,
     disputes: [],
     roomId: null,
     tenantName: i.tenantName ?? null,
