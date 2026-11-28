@@ -1,10 +1,11 @@
 import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, OnInit, inject, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { FormField, form, validate } from '@angular/forms/signals';
 
 import { Viewport } from '../../../core/layout/viewport';
 import { VndPipe } from '../../../shared/pipes/format.pipes';
 import { Icon } from '../../../shared/ui/icon';
+import { fileSize } from '../../landlord/contracts/contracts.model';
 import { REASON_MIN, TenantContractStore } from './tenant-contract.store';
 
 /**
@@ -26,6 +27,12 @@ export class TenantContractPage implements OnInit {
   protected readonly contract = this.store.contract;
   protected readonly decision = this.store.decision;
   protected readonly min = REASON_MIN;
+  protected readonly size = fileSize;
+  /** Files without a preview (PDF), plus extra images after the first: opened in a new tab. */
+  protected readonly docs = computed(() => {
+    const c = this.contract();
+    return c ? c.files.filter((f) => !f.isImage || f.url !== c.scanUrl) : [];
+  });
 
   /** "Không đúng" was pressed: show the reason field. */
   protected readonly rejecting = signal(false);
