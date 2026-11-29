@@ -1,3 +1,4 @@
+import { OpeningReadings, kindLabel } from '../../../core/data/opening-readings';
 import { components } from '../../../generated/api-types';
 
 type Schemas = components['schemas'];
@@ -53,6 +54,8 @@ export interface Contract {
   status: TenancyStatus;
   /** Oldest first. */
   versions: ContractVersion[];
+  /** Initial electricity and water readings of the contract, with photos (they belong to the start month). */
+  opening: OpeningReadings;
 }
 
 /** A room with no tenancy yet has a placeholder contract with this id prefix; the first upload creates the tenancy. */
@@ -99,6 +102,28 @@ export function tenantChip(v: ContractVersion | undefined): ChipSpec {
   if (v.status === 'LOCKED') return { tone: 'ok', icon: 'i-check', label: 'Đã xác nhận' };
   if (v.status === 'REJECTED') return { tone: 'err', icon: 'i-flag', label: 'Không đúng' };
   return { tone: 'warn', icon: 'i-clock', label: 'Chờ xác nhận' };
+}
+
+/** Where the tenant's answer to the opening readings stands. */
+export function openingChip(o: OpeningReadings): ChipSpec {
+  switch (o.status) {
+    case 'PENDING_CONFIRM': return { tone: 'warn', icon: 'i-clock', label: 'Chờ người thuê xác nhận' };
+    case 'CONFIRMED': return { tone: 'ok', icon: 'i-check', label: 'Người thuê đã chấp nhận' };
+    case 'DISPUTED': return { tone: 'err', icon: 'i-flag', label: `Người thuê khiếu nại chỉ số ${o.disputeKind ? kindLabel(o.disputeKind) : 'điện nước'}` };
+    default: return { tone: 'neu', icon: 'i-edit', label: 'Chưa nhập' };
+  }
+}
+
+/** Largest meter photo the API takes (same as the other photos). */
+export const OPENING_PHOTO_MAX_BYTES = 25 * 1024 * 1024;
+
+/** Error for a picked meter photo, or null when it can be uploaded. */
+export function openingPhotoError(file: { name: string; type: string; size: number }): string | null {
+  const type = file.type || (/\.hei[cf]$/i.test(file.name) ? 'image/heic' : '');
+  if (!['image/jpeg', 'image/png', 'image/heic', 'image/heif'].includes(type)) return `${file.name}: chỉ nhận ảnh JPG, PNG, HEIC.`;
+  if (file.size > OPENING_PHOTO_MAX_BYTES) return `${file.name}: lớn hơn 25 MB.`;
+  if (file.size === 0) return `${file.name}: file rỗng.`;
+  return null;
 }
 
 /** "2026-11-18" -> "18/11/2026". */

@@ -2,6 +2,7 @@ import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
 import { FieldTree, FormField, form, schema, submit, validate } from '@angular/forms/signals';
 
+import { OpeningKind, monthLabel, parseReading } from '../../../core/data/opening-readings';
 import { Viewport } from '../../../core/layout/viewport';
 import { DayPipe, VndPipe } from '../../../shared/pipes/format.pipes';
 import { DateField } from '../../../shared/ui/date-field';
@@ -20,6 +21,8 @@ import {
   isDraft,
   lastSent,
   latest,
+  openingChip,
+  openingPhotoError,
   scanFileError,
   tenantChip,
   termMonths,
@@ -35,6 +38,16 @@ interface TermsForm {
   electricityRate: string;
   waterRate: string;
 }
+
+interface OpeningForm {
+  electricity: string;
+  water: string;
+}
+
+const openingSchema = schema<OpeningForm>((p) => {
+  validate(p.electricity, ({ value }) => err(parseReading(value()) == null ? 'Nhập chỉ số điện bằng số nguyên không âm.' : null));
+  validate(p.water, ({ value }) => err(parseReading(value()) == null ? 'Nhập chỉ số nước bằng số nguyên không âm.' : null));
+});
 
 const TERM_OPTIONS = [3, 6, 9, 12, 18, 24, 36];
 const err = (message: string | null) => (message ? { kind: 'invalid', message } : undefined);
@@ -126,6 +139,24 @@ export class ContractsPage {
     return /^\d{4}-\d{2}-\d{2}$/.test(m.startDate) ? ddmmyyyy(endDateFor(m.startDate, Number(m.months))) : '—';
   });
 
+  /** Opening readings: the readings form restarts when another contract is shown or the server's values change. */
+  protected readonly opening = computed(() => this.selected()?.opening);
+  protected readonly openingChip = openingChip;
+  protected readonly monthLabel = monthLabel;
+  protected readonly openingMonth = computed(() => monthLabel(this.opening()?.period ?? this.current()?.terms.startDate.slice(0, 7)));
+  /** Editable until the tenant has accepted. */
+  protected readonly openingEditable = computed(() => this.opening()?.status !== 'CONFIRMED');
+  protected readonly openingModel = linkedSignal<string, OpeningForm>({
+    source: () => `${this.selectedId()}:${this.opening()?.electricity}:${this.opening()?.water}:${this.opening()?.status}`,
+    computation: () => ({ electricity: String(this.opening()?.electricity ?? ''), water: String(this.opening()?.water ?? '') }),
+  });
+  protected readonly of = form(this.openingModel, openingSchema);
+  protected readonly openingFiles = signal<{ electricity?: File; water?: File }>({});
+  /** Object URLs of the newly picked meter photos, shown before they are uploaded. */
+  protected readonly openingPreview = signal<{ electricity?: string; water?: string }>({});
+  protected readonly openingError = signal<string | null>(null);
+  protected readonly openingNotice = signal<string | null>(null);
+
   protected readonly dragging = signal(false);
   protected readonly uploadErrors = signal<string[]>([]);
   protected readonly sendError = signal<string | null>(null);
@@ -152,6 +183,7 @@ export class ContractsPage {
     this.uploadErrors.set([]);
     this.sendError.set(null);
     this.notice.set(null);
+    this.resetOpeningPick();
   }
 
   protected back(): void {
@@ -222,6 +254,65 @@ export class ContractsPage {
         ),
       error: (err: unknown) => this.sendError.set(err instanceof Error ? err.message : 'Chưa gửi được, thử lại sau.'),
     });
+  }
+
+  /** The photo shown for a meter: the one just picked, else the one saved on the server. */
+  protected openingPhoto(kind: OpeningKind): string | null {
+    const o = this.opening();
+    const picked = this.openingPreview();
+    return kind === 'ELECTRICITY' ? (picked.electricity ?? o?.electricityPhotoUrl ?? null) : (picked.water ?? o?.waterPhotoUrl ?? null);
+  }
+
+  protected onPickOpening(kind: OpeningKind, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const problem = openingPhotoError(file);
+    this.openingError.set(problem);
+    if (problem) return;
+    const url = URL.createObjectURL(file);
+    this.objectUrls.push(url);
+    const key = kind === 'ELECTRICITY' ? 'electricity' : 'water';
+    this.openingFiles.update((f) => ({ ...f, [key]: file }));
+    this.openingPreview.update((p) => ({ ...p, [key]: url }));
+  }
+
+  protected saveOpening(): void {
+    const c = this.selected();
+    if (!c || hasNoTenancy(c)) return;
+    this.openingNotice.set(null);
+    this.of().markAsTouched();
+    const electricity = parseReading(this.openingModel().electricity);
+    const water = parseReading(this.openingModel().water);
+    if (electricity == null || water == null) return;
+    if (!this.openingPhoto('ELECTRICITY') || !this.openingPhoto('WATER')) {
+      this.openingError.set('Chụp ảnh cả đồng hồ điện và đồng hồ nước trước khi lưu.');
+      return;
+    }
+    this.openingError.set(null);
+    const message = 'Đã lưu chỉ số ban đầu. Người thuê sẽ xem ảnh và xác nhận hoặc khiếu nại.';
+    if (this.store.sample) {
+      const p = this.openingPreview();
+      this.store.saveOpening(c.tenancyId, electricity, water, p);
+      this.resetOpeningPick();
+      this.openingNotice.set(message);
+      return;
+    }
+    this.store.saveOpeningByApi(c, electricity, water, this.openingFiles()).subscribe({
+      next: () => {
+        this.resetOpeningPick();
+        this.openingNotice.set(message);
+      },
+      error: (e: unknown) => this.openingError.set(e instanceof Error ? e.message : 'Chưa lưu được chỉ số ban đầu, thử lại sau.'),
+    });
+  }
+
+  private resetOpeningPick(): void {
+    this.openingFiles.set({});
+    this.openingPreview.set({});
+    this.openingError.set(null);
+    this.openingNotice.set(null);
   }
 
   private addFiles(files: File[]): void {
