@@ -45,6 +45,10 @@ public static class TenancyEndpoints
             ApiResults.Ok(await svc.SetAsync(tenancyId, req, ct), "Đã lưu chỉ số điện nước ban đầu"))
             .RequireAuthorization(Policies.Landlord);
 
+        group.MapPost("/{tenancyId:guid}/opening-readings/ai-read", async (Guid tenancyId, ReadOpeningPhotoRequest req, OpeningReadingAppService svc, CancellationToken ct) =>
+            ApiResults.Ok(await svc.ReadPhotoAsync(tenancyId, req, ct), "AI đã đọc ảnh đồng hồ"))
+            .RequireAuthorization(Policies.Landlord);
+
         group.MapPost("/{tenancyId:guid}/opening-readings/respond", async (Guid tenancyId, RespondOpeningReadingsRequest req, OpeningReadingAppService svc, CancellationToken ct) =>
             ApiResults.Ok(await svc.RespondAsync(tenancyId, req, ct), "Đã ghi nhận phản hồi chỉ số ban đầu"))
             .RequireAuthorization(Policies.Tenant);

@@ -122,6 +122,46 @@ public class TenancyOpeningTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task AiRead_OnAws_IsPendingUntilTheMeterWorkflowStoresTheResult_ThenReturnsTheNumber()
+    {
+        var s = await DraftAsync();
+        var key = await s.UploadOpeningPhotoAsync("OPENING_WATER");
+
+        var pending = await (await s.LandlordClient.PostJsonAsync(Url(s.TenancyId, "/ai-read"), new { kind = "WATER" })).DataAsync();
+        Assert.True(pending.GetProperty("available").GetBoolean());
+        Assert.True(pending.GetProperty("pending").GetBoolean());
+
+        // meter-persist (state machine) ghi kết quả cho đúng ảnh pending
+        Assert.True(await factory.WithDbAsync(db => RoomLedger.Infrastructure.Meters.OpeningAiStore.SaveAsync(db, s.TenancyId,
+            new RoomLedger.Infrastructure.Meters.OpeningAiResult(key, true, 86, 0.93m, "rõ", null), default)));
+
+        var done = await (await s.LandlordClient.PostJsonAsync(Url(s.TenancyId, "/ai-read"), new { kind = "WATER" })).DataAsync();
+        Assert.False(done.GetProperty("pending").GetBoolean());
+        Assert.True(done.GetProperty("readable").GetBoolean());
+        Assert.Equal(86, done.GetProperty("value").GetInt64());
+
+        // Ảnh mới thay ảnh cũ: kết quả cũ không còn dùng, lại chờ AI
+        await s.UploadOpeningPhotoAsync("OPENING_WATER");
+        var again = await (await s.LandlordClient.PostJsonAsync(Url(s.TenancyId, "/ai-read"), new { kind = "WATER" })).DataAsync();
+        Assert.True(again.GetProperty("pending").GetBoolean());
+    }
+
+    [Fact]
+    public async Task AiRead_UnreadableResult_TellsTheLandlordToTypeTheNumber()
+    {
+        var s = await DraftAsync();
+        var key = await s.UploadOpeningPhotoAsync("OPENING_ELECTRICITY");
+        await factory.WithDbAsync(db => RoomLedger.Infrastructure.Meters.OpeningAiStore.SaveAsync(db, s.TenancyId,
+            new RoomLedger.Infrastructure.Meters.OpeningAiResult(key, false, null, null, null, "Throttled"), default));
+
+        var r = await (await s.LandlordClient.PostJsonAsync(Url(s.TenancyId, "/ai-read"), new { kind = "ELECTRICITY" })).DataAsync();
+
+        Assert.False(r.GetProperty("pending").GetBoolean());
+        Assert.False(r.GetProperty("readable").GetBoolean());
+        Assert.Contains("nhập số tay", r.GetProperty("note").GetString());
+    }
+
+    [Fact]
     public async Task Set_AgainWithoutNewPhotos_KeepsPhotos_AndNewPhotoReplacesOld()
     {
         var s = await DraftAsync();
