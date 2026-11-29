@@ -22,9 +22,10 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
 
     /**
      * Tạo (hoặc tải lại ảnh cho) chỉ số kỳ của phòng. Kỳ đã có chỉ số xác nhận thì PERIOD_CLOSED.
+     * Tháng bắt đầu thuê (và các tháng trước) là mốc, chỉ số đầu ghi trong hợp đồng nên không ghi lại: 409 INVALID_STATE.
      *
      * @author Tuấn
-     * @version 1.0
+     * @version 1.1
      */
     public async Task<(CreateMeterReadingResponse Response, bool Created)> CreateAsync(Guid roomId, CreateMeterReadingRequest req, CancellationToken ct)
     {
@@ -39,6 +40,12 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
         var tenancy = await db.Tenancies.FirstOrDefaultAsync(t => t.RoomId == roomId
             && (t.Status == TenancyStatus.Active || t.Status == TenancyStatus.MovingOut), ct)
             ?? throw new NotFoundException("Phòng không có hợp đồng đang hiệu lực");
+
+        var startPeriod = (await StartPeriodsAsync([tenancy.Id], ct)).GetValueOrDefault(tenancy.Id);
+        if (startPeriod is not null && string.CompareOrdinal(period, startPeriod) <= 0)
+        {
+            throw new InvalidStateException($"Tháng {Period.Display(period)} là tháng bắt đầu thuê, chỉ số đầu đã ghi trong hợp đồng. Chỉ ghi từ tháng sau.");
+        }
 
         var reading = await db.MeterReadings.FirstOrDefaultAsync(m => m.TenancyId == tenancy.Id && m.Period == period && m.Kind == kind, ct);
         var created = reading is null;
@@ -60,10 +67,10 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
     }
 
     /**
-     * Bảng chỉ số của kỳ cho mọi phòng có hợp đồng hiệu lực trong nhà trọ.
+     * Bảng chỉ số của kỳ cho mọi phòng có hợp đồng hiệu lực trong nhà trọ, trừ phòng có tháng bắt đầu thuê từ kỳ này trở về sau.
      *
      * @author Tuấn
-     * @version 1.1
+     * @version 1.2
      */
     public async Task<IReadOnlyList<RoomReadingsResponse>> ListAsync(Guid propertyId, string? period, CancellationToken ct)
     {
@@ -80,6 +87,9 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
                 TenantName = db.AppUsers.IgnoreQueryFilters().Where(u => u.Id == t.TenantId).Select(u => u.FullName).FirstOrDefault(),
             })
             .ToListAsync(ct);
+        // Tháng bắt đầu thuê là mốc: phòng chưa qua tháng đó không có chỉ số để ghi
+        var starts = await StartPeriodsAsync(rooms.Select(r => r.TenancyId).ToList(), ct);
+        rooms = rooms.Where(r => !starts.TryGetValue(r.TenancyId, out var start) || string.CompareOrdinal(start, p) < 0).ToList();
         var roomIds = rooms.Select(r => r.RoomId).ToList();
         var tenancyIds = rooms.Select(r => r.TenancyId).ToList();
         var readings = await db.MeterReadings.AsNoTracking()
@@ -94,6 +104,23 @@ public class MeterAppService(AppDbContext db, ICurrentUser user, IStorage storag
 
         return rooms.Select(r => new RoomReadingsResponse(r.RoomId, r.Code, r.TenancyId, r.TenantName,
             Find(r.RoomId, r.TenancyId, MeterKind.Electricity), Find(r.RoomId, r.TenancyId, MeterKind.Water))).ToList();
+    }
+
+    /**
+     * Tháng bắt đầu thuê (YYYY-MM) của từng hợp đồng: ngày bắt đầu của phiên bản mới nhất có ngày bắt đầu.
+     * Hợp đồng chưa có ngày bắt đầu không có trong kết quả.
+     *
+     * @author Tuấn
+     * @version 1.0
+     */
+    private async Task<Dictionary<Guid, string>> StartPeriodsAsync(List<Guid> tenancyIds, CancellationToken ct)
+    {
+        var rows = await db.TenancyVersions.AsNoTracking()
+            .Where(v => tenancyIds.Contains(v.TenancyId) && v.StartDate != null)
+            .Select(v => new { v.TenancyId, v.Number, v.StartDate })
+            .ToListAsync(ct);
+        return rows.GroupBy(r => r.TenancyId)
+            .ToDictionary(g => g.Key, g => Period.Of(g.OrderByDescending(r => r.Number).First().StartDate)!);
     }
 
     /**

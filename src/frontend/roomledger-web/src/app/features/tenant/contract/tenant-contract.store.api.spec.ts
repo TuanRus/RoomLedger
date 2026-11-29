@@ -126,4 +126,45 @@ describe('TenantContractStore with the API', () => {
     expect(store.status()).toBe('ready');
     http.verify();
   });
+
+  const opening = (status: string | null, extra: Record<string, unknown> = {}) => ({
+    period: '2026-10', electricity: 1204, water: 86, electricityPhotoUrl: 'https://s3.test/e.jpg', waterPhotoUrl: 'https://s3.test/w.jpg',
+    status, disputeKind: null, disputeReason: null, respondedAt: null, ...extra,
+  });
+
+  it('reads the opening readings of the contract with their photos', () => {
+    const { store, http } = setup({ tenancyId: 't1' });
+    http.expectOne(`${BASE}/tenancies/t1`).flush(ok({ ...tenancy([awaiting]), opening: opening('PENDING_CONFIRM') }));
+    expect(store.opening()).toMatchObject({ period: '2026-10', electricity: 1204, water: 86, status: 'PENDING_CONFIRM', waterPhotoUrl: 'https://s3.test/w.jpg' });
+    http.verify();
+  });
+
+  it('accepts the opening readings and takes the answer from the response', () => {
+    const { store, http } = setup({ tenancyId: 't1' });
+    http.expectOne(`${BASE}/tenancies/t1`).flush(ok({ ...tenancy([awaiting]), opening: opening('PENDING_CONFIRM') }));
+    store.confirmOpening();
+    expect(store.openingBusy()).toBe(true);
+    const req = http.expectOne(`${BASE}/tenancies/t1/opening-readings/respond`);
+    expect(req.request.body).toEqual({ decision: 'CONFIRM' });
+    req.flush(ok(opening('CONFIRMED', { respondedAt: '2026-11-25T01:00:00Z' })));
+    expect(store.opening().status).toBe('CONFIRMED');
+    expect(store.openingBusy()).toBe(false);
+    http.verify();
+  });
+
+  it('disputes one meter with a reason, refuses a short reason, and shows a failure', () => {
+    const { store, http } = setup({ tenancyId: 't1' });
+    http.expectOne(`${BASE}/tenancies/t1`).flush(ok({ ...tenancy([awaiting]), opening: opening('PENDING_CONFIRM') }));
+    expect(store.disputeOpening('WATER', 'ab')).toBe(false);
+    http.expectNone(`${BASE}/tenancies/t1/opening-readings/respond`);
+
+    expect(store.disputeOpening('WATER', '  Đồng hồ nước là 90  ')).toBe(true);
+    const req = http.expectOne(`${BASE}/tenancies/t1/opening-readings/respond`);
+    expect(req.request.body).toEqual({ decision: 'REJECT', kind: 'WATER', reason: 'Đồng hồ nước là 90' });
+    req.flush({ success: false, message: 'Chỉ số ban đầu không ở trạng thái chờ xác nhận', errorCode: 'INVALID_STATE', traceId: 't' }, { status: 409, statusText: 'Conflict' });
+    expect(store.openingError()).toBe('Chỉ số ban đầu không ở trạng thái chờ xác nhận');
+    expect(store.opening().status).toBe('PENDING_CONFIRM');
+    http.verify();
+  });
 });
+

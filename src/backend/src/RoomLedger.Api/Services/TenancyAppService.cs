@@ -18,7 +18,7 @@ namespace RoomLedger.Api.Services;
  * @author Tuấn
  * @version 1.0
  */
-public class TenancyAppService(AppDbContext db, ICurrentUser user, IStorage storage, IEventPublisher events, RoomAppService rooms)
+public class TenancyAppService(AppDbContext db, ICurrentUser user, IStorage storage, IEventPublisher events, RoomAppService rooms, OpeningReadingAppService openings)
 {
     private static readonly TimeSpan DownloadLifetime = TimeSpan.FromMinutes(5);
 
@@ -77,7 +77,8 @@ public class TenancyAppService(AppDbContext db, ICurrentUser user, IStorage stor
 
         return new TenancyDetailResponse(
             row.Tenancy.Id, row.Tenancy.RoomId, row.RoomCode, row.PropertyName, row.Tenancy.Status, tenantName,
-            row.Versions.Select(v => ToVersionResponse(v.Version, v.Files)).ToList());
+            row.Versions.Select(v => ToVersionResponse(v.Version, v.Files)).ToList(),
+            openings.ToResponse(row.Tenancy, Period.Of(row.Versions.Select(v => v.Version.StartDate).FirstOrDefault(d => d is not null))));
     }
 
     /**
@@ -138,6 +139,10 @@ public class TenancyAppService(AppDbContext db, ICurrentUser user, IStorage stor
             ?? throw new NotFoundException("Không tìm thấy hợp đồng");
         var latest = await LatestVersionAsync(tenancy.Id, ct);
         TenancyStateMachine.EnsureCanInvite(tenancy, latest);
+        if (!OpeningReadingAppService.IsComplete(tenancy))
+        {
+            throw new InvalidStateException("Cần nhập chỉ số điện nước ban đầu kèm ảnh trước khi mời người thuê");
+        }
 
         var now = db.Now;
         await using var tx = await db.Database.BeginTransactionAsync(ct);

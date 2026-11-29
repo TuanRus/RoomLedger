@@ -1,11 +1,13 @@
 import { Service, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { injectApi } from '../../../core/api/api-client';
+import { NO_OPENING, OpeningKind, OpeningReadings, toOpening } from '../../../core/data/opening-readings';
 import { TenantHomeStore } from '../../../core/data/tenant-home.store';
 import type { components } from '../../../generated/api-types';
 
 type TenancyDetailResponse = components['schemas']['TenancyDetailResponse'];
 type TenancyVersionResponse = components['schemas']['TenancyVersionResponse'];
+type OpeningReadingsResponse = components['schemas']['OpeningReadingsResponse'];
 
 /**
  * The tenant's contract (TN-10). Sample data by default; in API mode GET /tenancies/{id} gives the
@@ -43,6 +45,8 @@ export type ContractDecision =
   | { status: 'REJECTED'; at: string | null; reason: string };
 
 export const REASON_MIN = 10;
+/** The shortest reason the API takes for disputing an opening reading. */
+export const OPENING_REASON_MIN = 3;
 
 /** Today as dd/MM/yyyy, for the sample confirmation stamp. */
 function today(): string {
@@ -79,13 +83,14 @@ export function toDecision(v: TenancyVersionResponse): ContractDecision {
 }
 
 /** TenancyDetailResponse -> what the contract screen shows; null when the tenancy has no version yet. */
-export function toTenantContract(t: TenancyDetailResponse): { contract: TenantContract; decision: ContractDecision; versionNumber: number } | null {
+export function toTenantContract(t: TenancyDetailResponse): { contract: TenantContract; decision: ContractDecision; versionNumber: number; opening: OpeningReadings } | null {
   const v = pickVersion(t.versions ?? []);
   if (!v) return null;
   const files = v.files ?? [];
   return {
     versionNumber: v.number ?? 1,
     decision: toDecision(v),
+    opening: toOpening(t.opening),
     contract: {
       roomCode: t.roomCode ?? '',
       propertyName: t.propertyName ?? '',
@@ -129,6 +134,14 @@ export class TenantContractStore {
           waterRate: 18_000,
         },
   );
+
+  /** The initial electricity and water readings of the contract; status null when the landlord has not entered them. */
+  readonly opening = signal<OpeningReadings>(
+    this.api ? NO_OPENING : { period: '2026-03', electricity: 1_204, water: 86, electricityPhotoUrl: 'sample/contract-p1.jpg', waterPhotoUrl: 'sample/contract-p1.jpg', status: 'PENDING_CONFIRM', disputeKind: null, disputeReason: null, respondedAt: null },
+  );
+  /** A respond request for the opening readings is running. */
+  readonly openingBusy = signal(false);
+  readonly openingError = signal<string | null>(null);
 
   readonly decision = signal<ContractDecision>(this.api ? { status: 'NONE' } : { status: 'AWAITING_CONFIRM' });
 
@@ -175,6 +188,7 @@ export class TenantContractStore {
         const mapped = toTenantContract(t);
         this.contract.set(mapped?.contract ?? null);
         this.decision.set(mapped?.decision ?? { status: 'NONE' });
+        this.opening.set(mapped?.opening ?? NO_OPENING);
         this.versionNumber.set(mapped?.versionNumber ?? null);
         this.fetch.set('ready');
       },
@@ -214,6 +228,47 @@ export class TenantContractStore {
       error: (err: unknown) => {
         this.actionError.set(err instanceof Error ? err.message : 'Chưa gửi được, thử lại sau.');
         this.busy.set(false);
+      },
+    });
+  }
+
+  /** Accepts both readings. */
+  confirmOpening(): void {
+    this.respondOpening({ decision: 'CONFIRM' });
+  }
+
+  /** Disputes one of the two readings; returns false when the reason is too short. */
+  disputeOpening(kind: OpeningKind, reason: string): boolean {
+    const text = reason.trim();
+    if (text.length < OPENING_REASON_MIN) return false;
+    this.respondOpening({ decision: 'REJECT', kind, reason: text });
+    return true;
+  }
+
+  private respondOpening(body: { decision: 'CONFIRM' | 'REJECT'; kind?: OpeningKind; reason?: string }): void {
+    const api = this.api;
+    if (!api) {
+      this.opening.update((o) => ({
+        ...o,
+        status: body.decision === 'CONFIRM' ? 'CONFIRMED' : 'DISPUTED',
+        disputeKind: body.kind ?? null,
+        disputeReason: body.reason ?? null,
+        respondedAt: new Date().toISOString(),
+      }));
+      return;
+    }
+    const tenancyId = this.home.tenancyId();
+    if (!tenancyId) return;
+    this.openingBusy.set(true);
+    this.openingError.set(null);
+    api.post<OpeningReadingsResponse>(`/tenancies/${tenancyId}/opening-readings/respond`, body).subscribe({
+      next: (o) => {
+        this.opening.set(toOpening(o));
+        this.openingBusy.set(false);
+      },
+      error: (err: unknown) => {
+        this.openingError.set(err instanceof Error ? err.message : 'Chưa gửi được, thử lại sau.');
+        this.openingBusy.set(false);
       },
     });
   }

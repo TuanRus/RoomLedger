@@ -29,6 +29,7 @@ public class InspectionConfirmTests(ApiFactory factory) : IClassFixture<ApiFacto
     private async Task<Seed> SeedAsync(bool complete = true, FileStatus status = FileStatus.Ready, bool readings = true)
     {
         var s = await new Scenario(factory).WithActiveTenancyAsync();
+        await s.ClearOpeningAsync();   // mời người thuê đã bắt buộc có chỉ số ban đầu; biên bản tự quyết định có chỉ số hay chưa
         var opened = await (await s.TenantClient.PostAsync($"/api/v1/tenancies/{s.TenancyId}/inspections/move-in", null)).DataAsync();
         var inspectionId = opened.GetProperty("inspectionId").GetGuid();
         var areas = await factory.WithDbAsync(db => db.Inspections.Where(i => i.Id == inspectionId).Select(i => i.AreaSnapshotJson).SingleAsync());

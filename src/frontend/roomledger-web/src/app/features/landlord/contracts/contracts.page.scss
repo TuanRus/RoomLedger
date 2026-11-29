@@ -66,11 +66,16 @@ h3.small { margin: 0; }
 .vlist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .err-line { display: flex; gap: 6px; align-items: center; color: var(--err); font-size: var(--t-14); margin: 0; }
 
+.open-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0; align-items: start; }
+.open-grid > .field { min-width: 0; }
+.meter-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.meter-photo img { display: block; width: 120px; height: 90px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.meter-photo label { position: relative; cursor: pointer; }
 @container (max-width: 520px) { .drop { flex-wrap: wrap; } }
 @media (max-width: 767px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .top { flex-direction: column; align-items: flex-start; }
-  .terms { grid-template-columns: minmax(0, 1fr); }
+  .terms, .open-grid { grid-template-columns: minmax(0, 1fr); }
   .drop { padding: 16px; }
   .pages img, .pdf { width: 120px; height: 170px; }
   .vlist li { flex-wrap: wrap; }

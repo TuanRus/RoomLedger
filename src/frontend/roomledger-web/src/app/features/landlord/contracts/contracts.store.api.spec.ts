@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { API_BASE_URL, DATA_SOURCE } from '../../../core/api/api.config';
-import { contractChip, hasNoTenancy, latest } from './contracts.model';
+import { contractChip, hasNoTenancy, latest, openingChip } from './contracts.model';
 import { ContractsStore, emptyContract, toContract } from './contracts.store';
 
 const BASE = 'http://api.test/api/v1';
@@ -163,4 +163,42 @@ describe('ContractsStore with the API', () => {
     store.refreshLinks('t1');
     http.expectOne(`${BASE}/tenancies/t1`).flush(ok(tenancy([V2, V1])));
   });
+
+  it('maps the opening readings of the contract, and an empty one where the landlord has not entered them', () => {
+    expect(store.byId('t1')!.opening.status).toBeNull();
+    expect(store.byId('new:r2')!.opening.status).toBeNull();
+    const c = toContract(
+      tenancy([V1], { opening: { period: '2026-10', electricity: 1204, water: 86, electricityPhotoUrl: 'https://s3.test/e', waterPhotoUrl: 'https://s3.test/w', status: 'DISPUTED', disputeKind: 'WATER', disputeReason: 'Sai số nước', respondedAt: null } }) as never,
+      { monthlyRent: 0, electricityRate: 0, waterRate: 0 },
+    );
+    expect(c.opening).toMatchObject({ period: '2026-10', electricity: 1204, status: 'DISPUTED', disputeKind: 'WATER' });
+    expect(openingChip(c.opening)).toEqual({ tone: 'err', icon: 'i-flag', label: 'Người thuê khiếu nại chỉ số nước' });
+  });
+
+  it('saves the opening readings with PUT, keeping the photos saved before, and reads the contract again', () => {
+    let saved: unknown = null;
+    store.saveOpeningByApi(store.byId('t1')!, 1204, 86, {}).subscribe((c) => (saved = c));
+    expect(store.savingOpening()).toBe(true);
+    const put = http.expectOne(`${BASE}/tenancies/t1/opening-readings`);
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ electricity: 1204, water: 86 });
+    put.flush(ok({ status: 'PENDING_CONFIRM' }));
+    http.expectOne(`${BASE}/tenancies/t1`).flush(ok(tenancy([V2, V1], { opening: { period: '2026-06', electricity: 1204, water: 86, status: 'PENDING_CONFIRM' } })));
+    expect(saved).not.toBeNull();
+    expect(store.savingOpening()).toBe(false);
+    expect(store.byId('t1')!.opening).toMatchObject({ electricity: 1204, water: 86, status: 'PENDING_CONFIRM' });
+    expect(openingChip(store.byId('t1')!.opening).label).toBe('Chờ người thuê xác nhận');
+  });
+
+  it('shows the server message when the opening readings are refused', () => {
+    let message = '';
+    store.saveOpeningByApi(store.byId('t1')!, 1, 1, {}).subscribe({ error: (e: Error) => (message = e.message) });
+    http.expectOne(`${BASE}/tenancies/t1/opening-readings`).flush(
+      { success: false, message: 'Hãy tải ảnh đồng hồ điện lên trước khi lưu chỉ số ban đầu', errorCode: 'INVALID_STATE', traceId: 't' },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(message).toBe('Hãy tải ảnh đồng hồ điện lên trước khi lưu chỉ số ban đầu');
+    expect(store.savingOpening()).toBe(false);
+  });
 });
+

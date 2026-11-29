@@ -3,11 +3,12 @@ import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChi
 import { FormField, form, validate } from '@angular/forms/signals';
 import { DomSanitizer } from '@angular/platform-browser';
 
+import { OpeningKind, monthLabel } from '../../../core/data/opening-readings';
 import { Viewport } from '../../../core/layout/viewport';
 import { VndPipe } from '../../../shared/pipes/format.pipes';
 import { Icon } from '../../../shared/ui/icon';
 import { fileSize } from '../../landlord/contracts/contracts.model';
-import { REASON_MIN, TenantContractStore } from './tenant-contract.store';
+import { OPENING_REASON_MIN, REASON_MIN, TenantContractStore } from './tenant-contract.store';
 
 /**
  * TN-10: the tenant reads the scanned contract and the terms the landlord typed in, then confirms them
@@ -55,6 +56,19 @@ export class TenantContractPage implements OnInit {
     );
   });
 
+  /** Opening readings: "Khiếu nại" was pressed, which meter is disputed and why. */
+  protected readonly opening = this.store.opening;
+  protected readonly openingMonth = computed(() => monthLabel(this.opening().period));
+  protected readonly openingMin = OPENING_REASON_MIN;
+  protected readonly disputing = signal(false);
+  protected readonly disputeKind = signal<OpeningKind>('ELECTRICITY');
+  protected readonly disputeModel = signal({ reason: '' });
+  protected readonly df = form(this.disputeModel, (p) => {
+    validate(p.reason, ({ value }) =>
+      value().trim().length < OPENING_REASON_MIN ? { kind: 'minLength', message: `Ghi ít nhất ${OPENING_REASON_MIN} ký tự để chủ nhà biết chỗ nào chưa đúng.` } : undefined,
+    );
+  });
+
   private readonly scanDialog = viewChild<ElementRef<HTMLDialogElement>>('scanDialog');
   private readonly reasonBox = viewChild<ElementRef<HTMLTextAreaElement>>('reasonBox');
 
@@ -89,6 +103,27 @@ export class TenantContractPage implements OnInit {
   protected review(): void {
     this.cancelReject();
     this.store.reset();
+  }
+
+  protected startDispute(): void {
+    this.disputing.set(true);
+  }
+
+  protected cancelDispute(): void {
+    this.disputing.set(false);
+    this.disputeModel.set({ reason: '' });
+    this.df().reset();
+  }
+
+  protected sendDispute(event: Event): void {
+    event.preventDefault();
+    this.df().markAsTouched();
+    if (this.df().invalid()) return;
+    if (this.store.disputeOpening(this.disputeKind(), this.disputeModel().reason)) this.disputing.set(false);
+  }
+
+  protected confirmOpening(): void {
+    this.store.confirmOpening();
   }
 
   protected retry(): void {

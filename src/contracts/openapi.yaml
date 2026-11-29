@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: RoomLedger API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Hợp đồng API giữa Backend và Frontend (tab 4 "API cho FE").
     Phiên bản x.y.z: sửa chính tả, từ ngữ → z; thêm, bớt, đổi endpoint hoặc trường → y; làm lại lớn → x.
@@ -12,6 +12,7 @@ info:
     0.5.1: EndTenancyResponse.deposit (chỉ hiển thị); chỉ số điện nước duy nhất theo (hợp đồng, kỳ, đồng hồ) để người thuê sau dùng lại cùng kỳ; hủy kết thúc xóa chỉ số cuối chưa xác nhận; sự kiện TenancyMoved khi chuyển phòng.
     0.6.0: thông tin chuyển khoản theo nhà trọ (GET, PUT /properties/{propertyId}/payment-info, mã QR qua POST /uploads PROPERTY_QR rồi POST payment-info/qr:confirm, DELETE payment-info/qr, DELETE payment-info), PATCH /properties/{propertyId} đổi đơn giá, InvoiceDetailResponse.payment, QR_NOT_UPLOADED.
     0.7.0: người thuê gửi ảnh chuyển khoản cho hóa đơn SENT (POST /uploads INVOICE_PAYMENT rồi POST /invoices/{invoiceId}/payment-proof/confirm), InvoiceDetailResponse.paymentProofUrl/paymentProofAt, PAYMENT_PROOF_NOT_UPLOADED. Ảnh chỉ để chủ nhà đối chiếu, không đổi trạng thái hóa đơn.
+    0.8.0: chỉ số điện nước ban đầu kèm ảnh trong hợp đồng (PUT /tenancies/{tenancyId}/opening-readings, POST /tenancies/{tenancyId}/opening-readings/respond, POST /uploads OPENING_ELECTRICITY và OPENING_WATER, TenancyDetailResponse.opening); mời người thuê cần có chỉ số ban đầu; tháng bắt đầu thuê là mốc nên POST /rooms/{roomId}/meter-readings từ chối tháng đó và các tháng trước, GET /properties/{propertyId}/meter-readings bỏ phòng chưa qua tháng bắt đầu.
     Bản này có đầy đủ MD-01, MD-02, MD-03, MD-05 và POST /uploads (Tuấn).
     Các endpoint MD-04, MD-06, MD-07 do Sang bổ sung.
     Mọi phản hồi thành công có dạng {success, message, data}; lỗi có dạng ApiError.
@@ -219,7 +220,33 @@ paths:
       responses:
         "201": { $ref: "#/components/responses/Invite" }
         "400": { description: INVALID_EMAIL, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
-        "409": { description: INVALID_STATE, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "409": { description: "INVALID_STATE (hợp đồng đã có người thuê, chưa lưu điều khoản, hoặc chưa nhập chỉ số điện nước ban đầu kèm đủ hai ảnh)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/opening-readings:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    put:
+      tags: [MD-03]
+      summary: Chủ nhà nhập chỉ số điện nước ban đầu của hợp đồng kèm ảnh hai đồng hồ
+      description: "Chỉ số thuộc tháng bắt đầu thuê (opening.period). Ảnh tải trước bằng POST /uploads (OPENING_ELECTRICITY, OPENING_WATER, targetId là tenancyId) rồi PUT lên link; mỗi đồng hồ phải có ảnh (mới tải hoặc đã lưu lần trước). Hệ thống chép ảnh sang nơi lưu bền. Lưu xong trạng thái là PENDING_CONFIRM và khiếu nại cũ bị xóa. Phải lưu trước khi mời người thuê."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SetOpeningReadingsRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/OpeningReadings" }
+        "400": { description: VALIDATION_ERROR (thiếu hoặc âm), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "INVALID_STATE (thiếu ảnh một đồng hồ, người thuê đã chấp nhận, hợp đồng đã quyết toán, hoặc đã có chỉ số tháng được xác nhận)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/opening-readings/respond:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-03]
+      summary: Người thuê chấp nhận hoặc khiếu nại một trong hai chỉ số điện nước ban đầu
+      description: "Chỉ khi opening.status là PENDING_CONFIRM. CONFIRM → CONFIRMED (chủ nhà không sửa được nữa). REJECT cần kind (ELECTRICITY hoặc WATER) và reason 3 đến 1000 ký tự → DISPUTED; chủ nhà sửa và lưu lại thì quay về PENDING_CONFIRM. Khiếu nại phát sự kiện OpeningReadingsDisputed."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RespondOpeningReadingsRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/OpeningReadings" }
+        "400": { description: "VALIDATION_ERROR (thiếu decision, hoặc REJECT thiếu kind hoặc reason)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE (không ở trạng thái chờ xác nhận), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
   /tenancies/{tenancyId}/versions/{v}/confirm:
     parameters: [{ $ref: "#/components/parameters/TenancyId" }, { $ref: "#/components/parameters/VersionNumber" }]
     post:
@@ -253,12 +280,12 @@ paths:
     parameters: [{ $ref: "#/components/parameters/RoomId" }]
     post:
       tags: [MD-05]
-      summary: Tạo chỉ số kỳ và trả URL tải ảnh đồng hồ; đã có chỉ số chưa xác nhận thì trả 200 và URL tải lại (BR-20)
+      summary: Tạo chỉ số kỳ (sau tháng bắt đầu thuê) và trả URL tải ảnh đồng hồ; đã có chỉ số chưa xác nhận thì trả 200 và URL tải lại (BR-20)
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateMeterReadingRequest" } } } }
       responses:
         "201": { $ref: "#/components/responses/CreateMeterReading" }
         "200": { $ref: "#/components/responses/CreateMeterReading" }
-        "409": { description: PERIOD_CLOSED, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "409": { description: "PERIOD_CLOSED, hoặc INVALID_STATE khi kỳ là tháng bắt đầu thuê hoặc trước đó (chỉ số đầu đã ghi trong hợp đồng, chỉ ghi từ tháng sau)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
   /meter-readings/{readingId}:
     parameters: [{ name: readingId, in: path, required: true, schema: { type: string, format: uuid } }]
     patch:
@@ -663,6 +690,7 @@ components:
     Room: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/RoomResponse" } } }] } } } }
     RoomDetail: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/RoomDetailResponse" } } }] } } } }
     RoomPage: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/RoomResponse" } }, nextCursor: { type: string, nullable: true } } } } }] } } } }
+    OpeningReadings: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/OpeningReadingsResponse" } } }] } } } }
     Tenancy: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/TenancyDetailResponse" } } }] } } } }
     TenancyVersion: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/TenancyVersionResponse" } } }] } } } }
     Invite: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/InviteResponse" } } }] } } } }
@@ -720,7 +748,7 @@ components:
     InvoiceStatus: { type: string, enum: [DRAFT, SENT, PAID, DISPUTED] }
     DisputeStatus: { type: string, enum: [OPEN, RESOLVED] }
     DisputeResolution: { type: string, enum: [CORRECTED, KEPT] }
-    UploadTargetType: { type: string, enum: [INSPECTION, TENANCY_VERSION, METER_READING, PROPERTY_QR, INVOICE_PAYMENT] }
+    UploadTargetType: { type: string, enum: [INSPECTION, TENANCY_VERSION, METER_READING, PROPERTY_QR, INVOICE_PAYMENT, OPENING_ELECTRICITY, OPENING_WATER] }
 
     MeResponse:
       type: object
@@ -962,13 +990,40 @@ components:
         status: { $ref: "#/components/schemas/TenancyStatus" }
         tenantName: { type: string, nullable: true }
         versions: { type: array, items: { $ref: "#/components/schemas/TenancyVersionResponse" } }
+        opening: { $ref: "#/components/schemas/OpeningReadingsResponse" }
+    OpeningReadingsResponse:
+      type: object
+      description: "Chỉ số điện nước ban đầu ghi trong hợp đồng. Thuộc tháng bắt đầu thuê (period); chỉ số hằng tháng ghi từ tháng sau. status null nghĩa là chủ nhà chưa nhập."
+      properties:
+        period: { type: string, nullable: true, example: "2026-10", description: "YYYY-MM của ngày bắt đầu trong phiên bản mới nhất có ngày bắt đầu; null khi chưa có" }
+        electricity: { type: integer, format: int64, nullable: true }
+        water: { type: integer, format: int64, nullable: true }
+        electricityPhotoUrl: { type: string, nullable: true, description: Presigned GET 1 giờ }
+        waterPhotoUrl: { type: string, nullable: true, description: Presigned GET 1 giờ }
+        status: { type: string, enum: [PENDING_CONFIRM, CONFIRMED, DISPUTED], nullable: true }
+        disputeKind: { type: string, enum: [ELECTRICITY, WATER], nullable: true }
+        disputeReason: { type: string, nullable: true }
+        respondedAt: { type: string, format: date-time, nullable: true }
+    SetOpeningReadingsRequest:
+      type: object
+      required: [electricity, water]
+      properties:
+        electricity: { type: integer, format: int64, minimum: 0 }
+        water: { type: integer, format: int64, minimum: 0 }
+    RespondOpeningReadingsRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [CONFIRM, REJECT] }
+        kind: { $ref: "#/components/schemas/MeterKind" }
+        reason: { type: string, minLength: 3, maxLength: 1000, description: Bắt buộc khi REJECT (cùng với kind) }
 
     CreateUploadRequest:
       type: object
       required: [targetType, targetId, fileName, contentType, size, sha256]
       properties:
         targetType: { $ref: "#/components/schemas/UploadTargetType" }
-        targetId: { type: string, format: uuid, description: "inspectionId, versionId, readingId, propertyId (PROPERTY_QR) hoặc invoiceId (INVOICE_PAYMENT, chỉ người thuê, hóa đơn SENT)" }
+        targetId: { type: string, format: uuid, description: "inspectionId, versionId, readingId, propertyId (PROPERTY_QR) hoặc invoiceId (INVOICE_PAYMENT, chỉ người thuê, hóa đơn SENT) hoặc tenancyId (OPENING_ELECTRICITY, OPENING_WATER, chỉ chủ nhà, chỉ số ban đầu chưa được người thuê chấp nhận)" }
         areaId: { type: string, format: uuid, description: Bắt buộc khi INSPECTION }
         fileName: { type: string, maxLength: 255 }
         contentType: { type: string, enum: [image/jpeg, image/png, image/heic, image/heif, image/webp, application/pdf], description: "PDF chỉ cho TENANCY_VERSION; PROPERTY_QR và INVOICE_PAYMENT chỉ nhận png, jpeg, webp" }

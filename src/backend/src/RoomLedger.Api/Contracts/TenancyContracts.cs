@@ -90,7 +90,8 @@ public record TenancyDetailResponse(
     string PropertyName,
     TenancyStatus Status,
     string? TenantName,
-    IReadOnlyList<TenancyVersionResponse> Versions);
+    IReadOnlyList<TenancyVersionResponse> Versions,
+    OpeningReadingsResponse Opening);
 
 /**
  * Lời mời vừa tạo. Không trả token: token chỉ đi trong email.

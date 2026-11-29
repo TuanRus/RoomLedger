@@ -1180,13 +1180,48 @@ namespace RoomLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("next_tenancy_id");
 
+                    b.Property<string>("OpeningDisputeKind")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("opening_dispute_kind");
+
+                    b.Property<string>("OpeningDisputeReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("opening_dispute_reason");
+
                     b.Property<long?>("OpeningElectricity")
                         .HasColumnType("bigint")
                         .HasColumnName("opening_electricity");
 
+                    b.Property<string>("OpeningElectricityPendingKey")
+                        .HasColumnType("text")
+                        .HasColumnName("opening_electricity_pending_key");
+
+                    b.Property<string>("OpeningElectricityPhotoKey")
+                        .HasColumnType("text")
+                        .HasColumnName("opening_electricity_photo_key");
+
+                    b.Property<DateTimeOffset?>("OpeningRespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opening_responded_at");
+
+                    b.Property<string>("OpeningStatus")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("opening_status");
+
                     b.Property<long?>("OpeningWater")
                         .HasColumnType("bigint")
                         .HasColumnName("opening_water");
+
+                    b.Property<string>("OpeningWaterPendingKey")
+                        .HasColumnType("text")
+                        .HasColumnName("opening_water_pending_key");
+
+                    b.Property<string>("OpeningWaterPhotoKey")
+                        .HasColumnType("text")
+                        .HasColumnName("opening_water_photo_key");
 
                     b.Property<Guid>("RoomId")
                         .HasColumnType("uuid")

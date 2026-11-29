@@ -148,6 +148,56 @@
                 <p class="small muted">Chưa có bản scan. Tải bản scan lên trước, rồi nhập điều khoản.</p>
               }
             </section>
+
+            @if (!noTenancy(c)) {
+              <section class="card" aria-labelledby="h-open">
+                <div class="row between wrap">
+                  <h2 id="h-open">Chỉ số điện nước ban đầu@if (openingMonth()) { · {{ openingMonth() }} }</h2>
+                  @if (opening(); as o) { <ng-container [ngTemplateOutlet]="chip" [ngTemplateOutletContext]="{ $implicit: openingChip(o) }" /> }
+                </div>
+                <p class="small muted">Chỉ số lúc nhận phòng, kèm ảnh hai đồng hồ. Thuộc tháng bắt đầu thuê; chỉ số hằng tháng ghi từ tháng sau. Cần lưu trước khi mời người thuê.</p>
+                @if (opening(); as o) {
+                  @if (o.status === 'DISPUTED' && o.disputeReason) {
+                    <div class="banner info"><app-icon name="i-talk" /><span><b>Người thuê khiếu nại chỉ số {{ o.disputeKind === 'WATER' ? 'nước' : 'điện' }}:</b> “{{ o.disputeReason }}”. Sửa lại và lưu để người thuê xem lại.</span></div>
+                  }
+                  <div aria-live="polite">
+                    @if (openingNotice()) { <div class="banner ok msg"><app-icon name="i-check-c" /><span>{{ openingNotice() }}</span></div> }
+                  </div>
+                  @if (openingEditable()) {
+                    <div class="open-grid">
+                      <div class="field">
+                        <label for="o-e">Chỉ số điện (kWh)</label>
+                        @let oeErr = errOf(of.electricity);
+                        <div class="input" [class.is-error]="oeErr"><input id="o-e" inputmode="numeric" autocomplete="off" [formField]="of.electricity" [attr.aria-invalid]="!!oeErr" aria-describedby="o-e-h"><span class="unit">kWh</span></div>
+                        @if (oeErr) { <span class="err" id="o-e-h"><app-icon name="i-alert" />{{ oeErr }}</span> }
+                        <div class="meter-photo">
+                          @if (openingPhoto('ELECTRICITY'); as src) { <a [href]="src" target="_blank" rel="noopener" aria-label="Mở ảnh đồng hồ điện trong thẻ mới"><img [src]="src" width="120" height="90" alt="Ảnh đồng hồ điện"></a> }
+                          <label class="btn sec sm">{{ openingPhoto('ELECTRICITY') ? 'Đổi ảnh đồng hồ điện' : 'Chụp ảnh đồng hồ điện' }}<input type="file" class="sr" accept="image/jpeg,image/png,image/heic,image/heif" [disabled]="store.savingOpening()" (change)="onPickOpening('ELECTRICITY', $event)"></label>
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label for="o-w">Chỉ số nước (m³)</label>
+                        @let owErr = errOf(of.water);
+                        <div class="input" [class.is-error]="owErr"><input id="o-w" inputmode="numeric" autocomplete="off" [formField]="of.water" [attr.aria-invalid]="!!owErr" aria-describedby="o-w-h"><span class="unit">m³</span></div>
+                        @if (owErr) { <span class="err" id="o-w-h"><app-icon name="i-alert" />{{ owErr }}</span> }
+                        <div class="meter-photo">
+                          @if (openingPhoto('WATER'); as src) { <a [href]="src" target="_blank" rel="noopener" aria-label="Mở ảnh đồng hồ nước trong thẻ mới"><img [src]="src" width="120" height="90" alt="Ảnh đồng hồ nước"></a> }
+                          <label class="btn sec sm">{{ openingPhoto('WATER') ? 'Đổi ảnh đồng hồ nước' : 'Chụp ảnh đồng hồ nước' }}<input type="file" class="sr" accept="image/jpeg,image/png,image/heic,image/heif" [disabled]="store.savingOpening()" (change)="onPickOpening('WATER', $event)"></label>
+                        </div>
+                      </div>
+                    </div>
+                    @if (openingError()) { <p class="err-line" role="alert"><app-icon name="i-alert" />{{ openingError() }}</p> }
+                    <button type="button" class="btn" [disabled]="store.savingOpening()" (click)="saveOpening()"><app-icon name="i-check" />{{ store.savingOpening() ? 'Đang lưu…' : 'Lưu chỉ số ban đầu' }}</button>
+                  } @else {
+                    <dl class="kv terms-kv">
+                      <dt>Điện</dt><dd>{{ o.electricity }} kWh @if (o.electricityPhotoUrl) { · <a [href]="o.electricityPhotoUrl" target="_blank" rel="noopener">Xem ảnh</a> }</dd>
+                      <dt>Nước</dt><dd>{{ o.water }} m³ @if (o.waterPhotoUrl) { · <a [href]="o.waterPhotoUrl" target="_blank" rel="noopener">Xem ảnh</a> }</dd>
+                    </dl>
+                    <p class="small muted lock-note"><app-icon name="i-lock" size="sm" />Người thuê đã chấp nhận, không sửa được nữa.</p>
+                  }
+                }
+              </section>
+            }
           </div>
 
           <aside class="panel col" aria-labelledby="h-both">

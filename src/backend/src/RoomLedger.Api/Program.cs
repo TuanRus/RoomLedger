@@ -64,6 +64,7 @@ builder.Services.AddScoped<UploadAppService>();
 builder.Services.AddScoped<InspectionAppService>();
 builder.Services.AddScoped<MeterAppService>();
 builder.Services.AddScoped<InvoiceProofAppService>();
+builder.Services.AddScoped<OpeningReadingAppService>();
 builder.Services.AddScoped<InvoiceAppService>();
 builder.Services.AddScoped<EndTenancyAppService>();
 

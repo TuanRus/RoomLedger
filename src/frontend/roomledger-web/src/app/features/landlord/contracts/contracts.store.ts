@@ -6,7 +6,8 @@ import type { components } from '../../../generated/api-types';
 import { injectApi } from '../../../core/api/api-client';
 import { LandlordPropertyStore, RoomResponse } from '../../../core/data/landlord-property.store';
 import { MeStore } from '../../../core/data/me.store';
-import { putPresigned, scanType, sha256Base64 } from '../shared/upload';
+import { NO_OPENING, OpeningReadings, toOpening } from '../../../core/data/opening-readings';
+import { imageType, putPresigned, scanType, sha256Base64 } from '../shared/upload';
 import {
   Contract,
   ContractFile,
@@ -26,6 +27,9 @@ const sampleFiles = (id: string): ContractFile[] => [
   { fileId: `${id}-p2`, fileName: 'hop-dong-trang-2.jpg', contentType: 'image/jpeg', size: 945_000, url: SCAN, local: false },
 ];
 
+/** Sample meter photos reuse the sample scan image. */
+const SAMPLE_OPENING: OpeningReadings = { ...NO_OPENING, electricity: 1_204, water: 86, electricityPhotoUrl: SCAN, waterPhotoUrl: SCAN };
+
 const terms = (monthlyRent: number, deposit: number, startDate: string, endDate: string): ContractTerms => ({
   monthlyRent, deposit, startDate, endDate, electricityRate: 3_500, waterRate: 18_000,
 });
@@ -34,6 +38,7 @@ function locked(id: string, roomCode: string, tenantName: string, t: ContractTer
   return {
     tenancyId: id, roomId: id.replace('t-', 'r-'), roomCode, tenantName, status: 'ACTIVE',
     versions: [{ number: 1, type: 'INITIAL', status: 'LOCKED', uploadedAt, note: null, sentAt: uploadedAt, tenantRespondedAt: confirmedAt, rejectReason: null, terms: t, files: sampleFiles(id) }],
+    opening: { ...SAMPLE_OPENING, period: t.startDate.slice(0, 7), status: 'CONFIRMED', respondedAt: `${confirmedAt}T03:00:00Z` },
   };
 }
 
@@ -52,10 +57,12 @@ const SAMPLE_CONTRACTS: Contract[] = [
         terms: terms(2_800_000, 2_500_000, '2026-06-01', '2027-05-31'), files: sampleFiles('t-305-v2'),
       },
     ],
+    opening: { ...NO_OPENING, period: '2026-06' },
   },
   {
     tenancyId: 't-209', roomId: 'r-209', roomCode: 'P.209', tenantName: 'Ngô Thanh Tâm', status: 'AWAITING_TENANT',
     versions: [{ number: 1, type: 'INITIAL', status: 'AWAITING_CONFIRM', uploadedAt: '2026-11-17', note: null, sentAt: '2026-11-17', tenantRespondedAt: null, rejectReason: null, terms: terms(2_500_000, 3_000_000, '2026-11-15', '2027-11-14'), files: sampleFiles('t-209') }],
+    opening: { ...SAMPLE_OPENING, period: '2026-11', status: 'PENDING_CONFIRM' },
   },
   locked('t-101', 'P.101', 'Đặng Văn Long', terms(2_500_000, 2_500_000, '2026-03-01', '2027-02-28'), '2026-02-26', '2026-02-27'),
   locked('t-102', 'P.102', 'Mai Thị Hồng', terms(2_500_000, 2_500_000, '2026-03-01', '2027-02-28'), '2026-02-26', '2026-02-28'),
@@ -67,6 +74,7 @@ type TenancyDetailResponse = components['schemas']['TenancyDetailResponse'];
 type TenancyVersionResponse = components['schemas']['TenancyVersionResponse'];
 type UploadUrlResponse = components['schemas']['UploadUrlResponse'];
 type RoomDetailResponse = components['schemas']['RoomDetailResponse'];
+type OpeningReadingsResponse = components['schemas']['OpeningReadingsResponse'];
 
 /** The presigned file links last 5 minutes (TenancyFileResponse.url); a contract older than this is read again. */
 const LINK_MAX_AGE_MS = 4 * 60_000;
@@ -129,12 +137,13 @@ export function toContract(t: TenancyDetailResponse, d: TermDefaults): Contract 
     tenantName: t.tenantName ?? '',
     status: t.status ?? 'DRAFT',
     versions,
+    opening: toOpening(t.opening),
   };
 }
 
 /** A room that has no tenancy yet: listed so its first scan can be uploaded. */
 export function emptyContract(roomId: string, roomCode: string): Contract {
-  return { tenancyId: NEW_PREFIX + roomId, roomId, roomCode, tenantName: '', status: 'DRAFT', versions: [] };
+  return { tenancyId: NEW_PREFIX + roomId, roomId, roomCode, tenantName: '', status: 'DRAFT', versions: [], opening: NO_OPENING };
 }
 
 /**
@@ -158,6 +167,7 @@ export class ContractsStore {
   readonly error = signal<string | null>(null);
   readonly uploading = signal(false);
   readonly sending = signal(false);
+  readonly savingOpening = signal(false);
 
   private readonly data = signal<Contract[]>(this.api ? [] : SAMPLE_CONTRACTS);
   readonly contracts = this.data.asReadonly();
@@ -299,6 +309,55 @@ export class ContractsStore {
     return api.patch<TenancyVersionResponse>(`/tenancies/${c.tenancyId}/versions/${last.number}/terms`, t).pipe(
       switchMap((v) => this.reloadTenancy(c.tenancyId).pipe(map(() => v.status ?? 'TERMS_REVIEWED'))),
       finalize(() => this.sending.set(false)),
+    );
+  }
+
+  /**
+   * Sample data: saves the opening readings. The photos are shown from the picked files (object URLs) or kept from before;
+   * the tenant's answer starts again as "waiting".
+   */
+  saveOpening(tenancyId: string, electricity: number, water: number, photos: { electricity?: string; water?: string } = {}): void {
+    this.update(tenancyId, (c) => ({
+      ...c,
+      opening: {
+        ...c.opening,
+        electricity, water,
+        electricityPhotoUrl: photos.electricity ?? c.opening.electricityPhotoUrl ?? SCAN,
+        waterPhotoUrl: photos.water ?? c.opening.waterPhotoUrl ?? SCAN,
+        status: 'PENDING_CONFIRM', disputeKind: null, disputeReason: null, respondedAt: null,
+      },
+    }));
+  }
+
+  /**
+   * API: uploads the newly picked meter photos (POST /uploads OPENING_ELECTRICITY / OPENING_WATER, then PUT to the presigned
+   * URL), then saves the two readings with PUT /tenancies/{id}/opening-readings. A photo not picked again keeps the one
+   * saved before. Emits the contract read again.
+   */
+  saveOpeningByApi(c: Contract, electricity: number, water: number, files: { electricity?: File; water?: File }): Observable<Contract> {
+    const api = this.api;
+    if (!api) return throwError(() => new Error('saveOpeningByApi needs the API'));
+    this.savingOpening.set(true);
+    const uploads: Observable<unknown>[] = [];
+    if (files.electricity) uploads.push(this.uploadOpeningPhoto(c.tenancyId, 'OPENING_ELECTRICITY', files.electricity));
+    if (files.water) uploads.push(this.uploadOpeningPhoto(c.tenancyId, 'OPENING_WATER', files.water));
+    return from(uploads).pipe(
+      concatMap((u) => u),
+      toArray(),
+      switchMap(() => api.put<OpeningReadingsResponse>(`/tenancies/${c.tenancyId}/opening-readings`, { electricity, water })),
+      switchMap(() => this.reloadTenancy(c.tenancyId)),
+      finalize(() => this.savingOpening.set(false)),
+    );
+  }
+
+  private uploadOpeningPhoto(tenancyId: string, targetType: 'OPENING_ELECTRICITY' | 'OPENING_WATER', file: File): Observable<number> {
+    const api = this.api!;
+    const type = imageType(file);
+    if (!type) return throwError(() => new Error(`${file.name}: chỉ nhận ảnh JPG, PNG, HEIC.`));
+    return from(sha256Base64(file)).pipe(
+      switchMap((sha256) => api.post<UploadUrlResponse>('/uploads', { targetType, targetId: tenancyId, fileName: file.name, contentType: type, size: file.size, sha256 })),
+      switchMap((upload) => putPresigned(this.http, upload, file)),
+      last(),
     );
   }
 

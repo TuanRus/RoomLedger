@@ -50,6 +50,8 @@ public static class AuditEventTypes
     public const string TenancySettled = "TENANCY_SETTLED";      // Sang: BR-29 quyết toán
     public const string SettlementPdfCreated = "SETTLEMENT_PDF_CREATED";   // Sang: BR-29 biên bản thanh lý (render-pdf)
     public const string OpeningReadingsSet = "OPENING_READINGS_SET";   // Sang: BR-18 RULE 5
+    public const string OpeningReadingsConfirmed = "OPENING_READINGS_CONFIRMED";   // người thuê chấp nhận chỉ số ban đầu trong hợp đồng
+    public const string OpeningReadingsDisputed = "OPENING_READINGS_DISPUTED";     // người thuê khiếu nại một chỉ số ban đầu
     public const string TenancyEndStarted = "TENANCY_END_STARTED";
     public const string TenancyEndCancelled = "TENANCY_END_CANCELLED";
     public const string TenancyEnded = "TENANCY_ENDED";
