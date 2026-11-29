@@ -28,4 +28,15 @@ public class CommonTests
     [InlineData("2026-1")]
     [InlineData(null)]
     public void Period_RejectsInvalid(string? input) => Assert.Throws<ValidationException>(() => Period.Parse(input));
+
+    [Fact]
+    public void Period_Of_TakesTheMonthOfTheDate()
+    {
+        Assert.Equal("2026-10", Period.Of(new DateOnly(2026, 10, 10)));
+        Assert.Equal("2026-01", Period.Of(new DateOnly(2026, 1, 31)));
+        Assert.Null(Period.Of(null));
+    }
+
+    [Fact]
+    public void Period_Display_IsMonthSlashYear() => Assert.Equal("10/2026", Period.Display("2026-10"));
 }
