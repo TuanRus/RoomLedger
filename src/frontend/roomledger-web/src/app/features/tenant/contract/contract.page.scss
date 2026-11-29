@@ -27,6 +27,14 @@
 .err:empty { display: none; }
 .count { margin-left: auto; white-space: nowrap; }
 
+.opening { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.opening h3 { margin: 0; font-size: var(--t-18); }
+.meters { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.meters li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--soft); }
+.meters .grow { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.meters img { display: block; width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.btns .btn.on { border-color: var(--ink); font-weight: 600; }
+
 /* Phone */
 .m-head { display: flex; align-items: center; min-height: 56px; margin-bottom: 8px; }
 .m-head h1 { font-size: var(--t-24); letter-spacing: -.025em; }
