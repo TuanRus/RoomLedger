@@ -139,6 +139,10 @@ public class TenancyAppService(AppDbContext db, ICurrentUser user, IStorage stor
             ?? throw new NotFoundException("Không tìm thấy hợp đồng");
         var latest = await LatestVersionAsync(tenancy.Id, ct);
         TenancyStateMachine.EnsureCanInvite(tenancy, latest);
+        if (!OpeningReadingAppService.IsComplete(tenancy))
+        {
+            throw new InvalidStateException("Cần nhập chỉ số điện nước ban đầu kèm ảnh trước khi mời người thuê");
+        }
 
         var now = db.Now;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
