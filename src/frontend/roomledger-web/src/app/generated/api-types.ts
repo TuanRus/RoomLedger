@@ -3168,7 +3168,7 @@ export interface components {
             /** Format: int64 */
             previousValue?: number | null;
             needsReview?: boolean;
-            /** @description LOW_CONFIDENCE, LOWER_THAN_PREVIOUS, UNUSUAL_USAGE hoặc AI_FAILED */
+            /** @description LOW_CONFIDENCE, LOWER_THAN_PREVIOUS, UNUSUAL_USAGE, ZERO_VALUE hoặc AI_FAILED */
             reviewReason?: string | null;
             meterReplaced?: boolean;
             note?: string | null;

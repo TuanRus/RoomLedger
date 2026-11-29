@@ -24,9 +24,10 @@ public static class MeterReadingService
     public const string ReasonLowerThanPrevious = "LOWER_THAN_PREVIOUS";
     public const string ReasonUnusualUsage = "UNUSUAL_USAGE";
     public const string ReasonAiFailed = "AI_FAILED";
+    public const string ReasonZeroValue = "ZERO_VALUE";
 
     /**
-     * Đánh dấu NEEDS_REVIEW khi AI không đọc được, confidence &lt; 0,8, chỉ số nhỏ hơn kỳ trước,
+     * Đánh dấu NEEDS_REVIEW khi AI không đọc được, AI đọc ra 0 (thường là đoán thay cho số bị che), confidence &lt; 0,8, chỉ số nhỏ hơn kỳ trước,
      * hoặc mức dùng &gt; 3 lần trung bình 3 kỳ trước (BR-20 RULE 3).
      *
      * @author Tuấn
@@ -37,6 +38,11 @@ public static class MeterReadingService
         if (aiValue is null)
         {
             return new(MeterReadingStatus.NeedsReview, ReasonAiFailed);
+        }
+
+        if (aiValue == 0)
+        {
+            return new(MeterReadingStatus.NeedsReview, ReasonZeroValue);
         }
 
         if (confidence is null or < TenancyService.ReviewConfidence)
