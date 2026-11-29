@@ -5,7 +5,7 @@ namespace RoomLedger.Core.Domain.Enums;
  * Lưu trong database và trả ra API dạng UPPER_SNAKE_CASE.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public enum UploadTargetType
 {
@@ -14,4 +14,6 @@ public enum UploadTargetType
     MeterReading,
     PropertyQr,
     InvoicePayment,
+    OpeningElectricity,
+    OpeningWater,
 }
