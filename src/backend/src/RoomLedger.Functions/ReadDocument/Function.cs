@@ -11,7 +11,7 @@ namespace RoomLedger.Functions.ReadDocument;
 /**
  * AI đọc đồng hồ điện nước (ngoài VPC: Bedrock không có endpoint trong VPC, Lambda này cũng không chạm RDS).
  * Bước giữa của state machine đọc đồng hồ: lấy ảnh từ bucket incoming, thu về cạnh dài 1568 px, hỏi Bedrock
- * (Claude Haiku 4.5, prompt và id mô hình ở Parameter Store), trả kết quả đã kiểm. Hợp đồng không dùng AI.
+ * (Claude Haiku 5.5, prompt và id mô hình ở Parameter Store), trả kết quả đã kiểm. Hợp đồng không dùng AI.
  *
  * Lỗi Bedrock (quá tải, hết hạn mức) được ném ra để state machine thử lại; câu trả lời sai khuôn JSON không phải
  * lỗi hệ thống nên trả readable = false (chủ nhà sẽ kiểm tra tay), không thử lại.

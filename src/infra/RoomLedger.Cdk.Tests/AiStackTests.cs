@@ -122,8 +122,8 @@ public class AiStackTests
         Assert.DoesNotContain("s3:PutObject", policy);
         Assert.Contains("ssm:GetParameter", policy);
         Assert.Contains("bedrock:InvokeModel", policy);
-        Assert.Contains("inference-profile/au.anthropic.claude-haiku-4-5-*", policy);
-        Assert.Contains("foundation-model/anthropic.claude-haiku-4-5-*", policy);
+        Assert.Contains("inference-profile/au.anthropic.claude-haiku-5-5*", policy);
+        Assert.Contains("foundation-model/anthropic.claude-haiku-5-5*", policy);
         Assert.Contains("bedrock:InferenceProfileArn", policy);
         // Không dùng Resource "*" ở bất kỳ statement nào của hàm
         Assert.DoesNotContain("\"Resource\":\"*\"", policy);

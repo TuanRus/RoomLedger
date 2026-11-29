@@ -1,3 +1,4 @@
+using Amazon.Runtime.Documents;
 using System.Text.Json;
 using Amazon.BedrockRuntime;
 using Amazon.BedrockRuntime.Model;
@@ -14,9 +15,9 @@ namespace RoomLedger.Infrastructure.Bedrock;
 public sealed record AiImageInput(string ImageBase64, string MediaType = "image/jpeg");
 
 /**
- * IAiClient trên Amazon Bedrock (Converse API, Claude Haiku 4.5 qua inference profile au.*).
+ * IAiClient trên Amazon Bedrock (Converse API, Claude Haiku 5.5 qua inference profile au.*).
  * Id mô hình ở Parameter Store (ai/model-id) và prompt theo tác vụ ở ai/prompt/{task}; JSON schema do bên gọi
- * đưa vào (schemaFor) rồi gắn cuối prompt hệ thống để mô hình trả đúng khuôn. Nhiệt độ 0 để kết quả ổn định.
+ * đưa vào (schemaFor) rồi gắn cuối prompt hệ thống để mô hình trả đúng khuôn. Haiku 5.5 không nhận temperature khác mặc định nên không gửi; tắt suy luận mở rộng (bật sẵn trên Haiku 5.5) để 400 token đầu ra dành hết cho JSON.
  * Trả nguyên văn câu trả lời của mô hình; bên gọi tự đọc và kiểm lại JSON.
  *
  * @author Tuấn
@@ -29,6 +30,9 @@ public class BedrockAiClient(IAmazonBedrockRuntime bedrock, IConfigProvider conf
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public static string PromptParameter(string task) => $"ai/prompt/{task}";
+
+    /** {"thinking": {"type": "disabled"}} gửi kèm qua additionalModelRequestFields của Converse. */
+    public static Document ThinkingDisabled => new(new Dictionary<string, Document> { ["thinking"] = new(new Dictionary<string, Document> { ["type"] = new("disabled") }) });
 
     public async Task<string> InvokeAsync(string task, string inputJson, CancellationToken ct)
     {
@@ -53,7 +57,8 @@ public class BedrockAiClient(IAmazonBedrockRuntime bedrock, IConfigProvider conf
                     ],
                 },
             ],
-            InferenceConfig = new InferenceConfiguration { MaxTokens = MaxOutputTokens, Temperature = 0f },
+            InferenceConfig = new InferenceConfiguration { MaxTokens = MaxOutputTokens },
+            AdditionalModelRequestFields = ThinkingDisabled,
         }, ct);
 
         return string.Concat(response.Output.Message.Content.Select(c => c.Text));
