@@ -86,6 +86,7 @@
       }
       <button type="submit" class="btn block" [disabled]="inviting()"><app-icon name="i-mail" />{{ inviting() ? 'Đang gửi…' : 'Gửi lời mời' }}</button>
       <p class="small muted">Người thuê xem bản scan hợp đồng và xác nhận trước lần thu tiền đầu tiên.</p>
+      @if (!store.sample) { <p class="small muted">Trước khi mời, lưu điều khoản và chỉ số điện nước ban đầu kèm ảnh hai đồng hồ ở màn Hợp đồng.</p> }
     </form>
   } @else if (room.displayStatus === 'AWAITING_CONFIRM') {
     @if (sent()?.roomId !== room.roomId) {
