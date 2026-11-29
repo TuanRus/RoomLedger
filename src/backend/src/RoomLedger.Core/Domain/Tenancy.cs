@@ -9,6 +9,8 @@ namespace RoomLedger.Core.Domain;
  * nhận phòng; hóa đơn kỳ đầu tiên dùng làm chỉ số cũ.
  * opening_*_photo_key: ảnh đồng hồ chủ nhà chụp lúc nhập chỉ số ban đầu (bucket derived, bền); opening_*_pending_key là file vừa xin
  * link tải lên (bucket incoming, tự xóa sau 7 ngày), chỉ thay photo_key khi chủ nhà lưu chỉ số ban đầu.
+ * opening_*_ai: kết quả AI đọc ảnh pending (JSON OpeningAiResult, có key của ảnh), do state machine đọc đồng hồ ghi
+ * trên AWS; API trả cho FE điền sẵn số, không thay chỉ số đã lưu.
  * opening_status: trạng thái người thuê xác nhận chỉ số ban đầu (null = chủ nhà chưa nhập); opening_dispute_kind, opening_dispute_reason,
  * opening_responded_at: đồng hồ bị khiếu nại, lý do và lúc người thuê trả lời.
  * end_date, end_kind, move_target_room_id: ngày, hình thức và phòng chuyển đến khi chủ nhà kết thúc hợp đồng;
@@ -29,6 +31,8 @@ public class Tenancy : AuditableEntity
     public string? OpeningElectricityPendingKey { get; set; }
     public string? OpeningWaterPhotoKey { get; set; }
     public string? OpeningWaterPendingKey { get; set; }
+    public string? OpeningElectricityAi { get; set; }
+    public string? OpeningWaterAi { get; set; }
     public OpeningReadingsStatus? OpeningStatus { get; set; }
     public MeterKind? OpeningDisputeKind { get; set; }
     public string? OpeningDisputeReason { get; set; }
