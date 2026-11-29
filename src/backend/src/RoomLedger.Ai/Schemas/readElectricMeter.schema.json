@@ -3,10 +3,11 @@
   "title": "readElectricMeter",
   "type": "object",
   "additionalProperties": false,
-  "required": ["readable", "value", "confidence", "note"],
+  "required": ["readable", "digits", "value", "confidence", "note"],
   "properties": {
     "readable": { "type": "boolean", "description": "Ảnh có đọc được chỉ số hay không" },
-    "value": { "type": ["integer", "null"], "minimum": 0, "description": "Phần nguyên của chỉ số; null nếu không đọc được" },
+    "digits": { "type": ["string", "null"], "pattern": "^[0-9]+$", "description": "Dãy chữ số phần nguyên chép đúng từng ô, giữ số 0 đầu, không gồm chữ số đỏ/thập phân; null nếu không đọc được" },
+    "value": { "type": ["integer", "null"], "minimum": 0, "description": "Số nguyên của digits (bỏ số 0 đầu); null nếu không đọc được" },
     "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
     "note": { "type": "string", "maxLength": 200 }
   }
