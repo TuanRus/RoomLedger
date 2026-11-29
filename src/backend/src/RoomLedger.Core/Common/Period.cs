@@ -6,7 +6,7 @@ namespace RoomLedger.Core.Common;
  * Kỳ tính tiền dạng YYYY-MM.
  *
  * @author Tuấn
- * @version 1.0
+ * @version 1.1
  */
 public static class Period
 {
@@ -26,6 +26,23 @@ public static class Period
 
         return d.ToString("yyyy-MM", CultureInfo.InvariantCulture);
     }
+
+    /**
+     * Kỳ (YYYY-MM) chứa một ngày; null nếu chưa có ngày. Dùng cho tháng bắt đầu thuê (ngày bắt đầu hợp đồng).
+     *
+     * @author Tuấn
+     * @version 1.0
+     */
+    public static string? Of(DateOnly? date) =>
+        date?.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+    /**
+     * Kỳ dạng người dùng đọc: 2026-10 → "10/2026".
+     *
+     * @author Tuấn
+     * @version 1.0
+     */
+    public static string Display(string period) => $"{period[5..7]}/{period[..4]}";
 
     /**
      * Ngày đầu tiên sau khi kỳ kết thúc (ví dụ 2026-11 → 2026-12-01).

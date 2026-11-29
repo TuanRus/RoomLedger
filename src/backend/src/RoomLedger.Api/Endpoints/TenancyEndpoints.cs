@@ -8,7 +8,7 @@ namespace RoomLedger.Api.Endpoints;
  * Route /tenancies (MD-03).
  *
  * @author Tuấn
- * @version 1.1
+ * @version 1.2
  */
 public static class TenancyEndpoints
 {
@@ -39,6 +39,14 @@ public static class TenancyEndpoints
 
         group.MapPost("/{tenancyId:guid}/versions/{v:int}/confirm", async (Guid tenancyId, int v, ConfirmTenancyVersionRequest req, TenancyAppService svc, CancellationToken ct) =>
             ApiResults.Ok(await svc.ConfirmAsync(tenancyId, v, req, ct), "Đã ghi nhận xác nhận"))
+            .RequireAuthorization(Policies.Tenant);
+
+        group.MapPut("/{tenancyId:guid}/opening-readings", async (Guid tenancyId, SetOpeningReadingsRequest req, OpeningReadingAppService svc, CancellationToken ct) =>
+            ApiResults.Ok(await svc.SetAsync(tenancyId, req, ct), "Đã lưu chỉ số điện nước ban đầu"))
+            .RequireAuthorization(Policies.Landlord);
+
+        group.MapPost("/{tenancyId:guid}/opening-readings/respond", async (Guid tenancyId, RespondOpeningReadingsRequest req, OpeningReadingAppService svc, CancellationToken ct) =>
+            ApiResults.Ok(await svc.RespondAsync(tenancyId, req, ct), "Đã ghi nhận phản hồi chỉ số ban đầu"))
             .RequireAuthorization(Policies.Tenant);
 
         return api;

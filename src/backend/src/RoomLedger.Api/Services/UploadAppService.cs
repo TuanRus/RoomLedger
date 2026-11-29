@@ -25,7 +25,7 @@ public record FileRules(IReadOnlyDictionary<string, string> Extensions, long Max
  * @author Tuấn
  * @version 1.1
  */
-public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage storage, PaymentInfoAppService payments, InvoiceProofAppService proofs)
+public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage storage, PaymentInfoAppService payments, InvoiceProofAppService proofs, OpeningReadingAppService openings)
 {
     public static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(5);
     public const int MaxPhotosPerArea = 20;
@@ -45,7 +45,8 @@ public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage stora
         Core.Services.TenancyService.MaxScanBytes);
 
     /**
-     * Tạo presigned URL theo targetType: INSPECTION (kèm areaId), TENANCY_VERSION, METER_READING, PROPERTY_QR (targetId là propertyId), INVOICE_PAYMENT (targetId là invoiceId, ảnh chuyển khoản của người thuê).
+     * Tạo presigned URL theo targetType: INSPECTION (kèm areaId), TENANCY_VERSION, METER_READING, PROPERTY_QR (targetId là propertyId), INVOICE_PAYMENT (targetId là invoiceId, ảnh chuyển khoản của người thuê),
+     * OPENING_ELECTRICITY và OPENING_WATER (targetId là tenancyId, ảnh đồng hồ chỉ số ban đầu của hợp đồng, chỉ chủ nhà).
      *
      * @author Tuấn
      * @version 1.0
@@ -66,6 +67,8 @@ public class UploadAppService(AppDbContext db, ICurrentUser user, IStorage stora
             UploadTargetType.PropertyQr => await ForPropertyQrAsync(req, ct),
             UploadTargetType.InvoicePayment => await ForInvoicePaymentAsync(req, ct),
             UploadTargetType.MeterReading => await ForMeterReadingAsync(req, ct),
+            UploadTargetType.OpeningElectricity => await openings.CreateUploadAsync(req, MeterKind.Electricity, ct),
+            UploadTargetType.OpeningWater => await openings.CreateUploadAsync(req, MeterKind.Water, ct),
             _ => throw new BadRequestException(ErrorCodes.ValidationError, "targetType không hợp lệ"),
         };
     }
