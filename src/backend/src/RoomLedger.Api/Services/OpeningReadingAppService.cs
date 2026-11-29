@@ -5,6 +5,7 @@ using RoomLedger.Core.Abstractions;
 using RoomLedger.Core.Common;
 using RoomLedger.Core.Domain;
 using RoomLedger.Core.Domain.Enums;
+using RoomLedger.Infrastructure.Meters;
 using RoomLedger.Infrastructure.Persistence;
 
 namespace RoomLedger.Api.Services;
@@ -20,7 +21,8 @@ namespace RoomLedger.Api.Services;
  * @author Tuấn
  * @version 1.0
  */
-public class OpeningReadingAppService(AppDbContext db, ICurrentUser user, IStorage storage, IObjectStore objects, IEventPublisher events)
+public class OpeningReadingAppService(
+    AppDbContext db, ICurrentUser user, IStorage storage, IObjectStore objects, IEventPublisher events)
 {
     /** Ảnh đồng hồ hiện trong chi tiết hợp đồng, FE giữ trong bộ nhớ nên link phải còn dùng được lâu (như ảnh chuyển khoản). */
     public static readonly TimeSpan PhotoLifetime = TimeSpan.FromHours(1);
@@ -51,10 +53,12 @@ public class OpeningReadingAppService(AppDbContext db, ICurrentUser user, IStora
         if (kind == MeterKind.Electricity)
         {
             tenancy.OpeningElectricityPendingKey = key;
+            tenancy.OpeningElectricityAi = null;
         }
         else
         {
             tenancy.OpeningWaterPendingKey = key;
+            tenancy.OpeningWaterAi = null;
         }
 
         db.Audit(AuditEventTypes.UploadRequested, nameof(Tenancy), tenancy.Id);
@@ -66,6 +70,42 @@ public class OpeningReadingAppService(AppDbContext db, ICurrentUser user, IStora
 
         var url = storage.CreateUploadUrl(key, req.ContentType!.ToLowerInvariant(), req.Sha256!, UploadAppService.UploadLifetime);
         return new UploadUrlResponse(Guid.Parse(Path.GetFileNameWithoutExtension(key)), url.Url, url.Method, url.Headers, url.ExpiresAt);
+    }
+
+    /**
+     * POST /tenancies/{id}/opening-readings/ai-read: kết quả AI đọc ảnh đồng hồ vừa tải lên (key chờ, chưa lưu) để FE
+     * điền sẵn số. Không đổi chỉ số đã lưu; chủ nhà vẫn xem lại, sửa và bấm lưu. Đang đọc thì pending=true; AI đọc lỗi
+     * thì readable=false để nhập tay.
+     *
+     * @author Tuấn
+     * @version 1.0
+     */
+    public async Task<OpeningPhotoReadResponse> ReadPhotoAsync(Guid tenancyId, ReadOpeningPhotoRequest req, CancellationToken ct)
+    {
+        new Validator().Require(req.Kind is not null, "kind", "Chọn đồng hồ điện hoặc nước").ThrowIfInvalid();
+        var kind = req.Kind!.Value;
+        var landlordId = user.UserId;
+        var tenancy = await db.Tenancies.FirstOrDefaultAsync(t => t.Id == tenancyId && t.LandlordId == landlordId, ct)
+            ?? throw new NotFoundException("Không tìm thấy hợp đồng");
+        EnsureEditable(tenancy);
+
+        var key = kind == MeterKind.Electricity ? tenancy.OpeningElectricityPendingKey : tenancy.OpeningWaterPendingKey;
+        if (key is null || await objects.GetSizeAsync(StorageBucket.Incoming, key, ct) is null)
+        {
+            throw new InvalidStateException("Chưa có ảnh mới tải lên để AI đọc");
+        }
+
+        // Ảnh vừa tải lên đi qua state machine đọc đồng hồ (S3 → EventBridge → Step Functions → read-document gọi
+        // Bedrock → meter-persist ghi kết quả vào hợp đồng); chưa có kết quả thì FE hỏi lại sau vài giây.
+        var result = OpeningAiStore.ResultFor(tenancy, kind);
+        if (result is null)
+        {
+            return new OpeningPhotoReadResponse(true, false, null, null, null, Pending: true);
+        }
+
+        return result.Readable && result.Value is not null
+            ? new OpeningPhotoReadResponse(true, true, result.Value, result.Confidence, result.Note)
+            : new OpeningPhotoReadResponse(true, false, null, null, "AI không đọc được ảnh, nhập số tay");
     }
 
     /**
@@ -279,10 +319,12 @@ public class OpeningReadingAppService(AppDbContext db, ICurrentUser user, IStora
         if (electricity)
         {
             t.OpeningElectricityPendingKey = null;
+            t.OpeningElectricityAi = null;
         }
         else
         {
             t.OpeningWaterPendingKey = null;
+            t.OpeningWaterAi = null;
         }
 
         return promoted ?? live!;

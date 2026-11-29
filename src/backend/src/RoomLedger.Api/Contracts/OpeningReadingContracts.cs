@@ -38,3 +38,12 @@ public record OpeningReadingsResponse(
     MeterKind? DisputeKind,
     string? DisputeReason,
     DateTimeOffset? RespondedAt);
+
+/** Body của POST /tenancies/{id}/opening-readings/ai-read: đồng hồ cần AI đọc (ảnh vừa tải lên). */
+public record ReadOpeningPhotoRequest(MeterKind? Kind);
+
+/**
+ * Kết quả AI đọc ảnh chỉ số ban đầu. available=false: AI chưa bật; readable=false: không đọc được, nhập tay;
+ * pending=true: AI (state machine trên AWS) đang đọc, FE hỏi lại sau vài giây.
+ */
+public record OpeningPhotoReadResponse(bool Available, bool Readable, long? Value, decimal? Confidence, string? Note, bool Pending = false);

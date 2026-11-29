@@ -5,6 +5,7 @@ using RoomLedger.Core.Domain;
 using RoomLedger.Core.Domain.Enums;
 using RoomLedger.Core.Services;
 using RoomLedger.Functions.Shared;
+using RoomLedger.Infrastructure.Meters;
 using RoomLedger.Functions.Tests.Photos;
 using MeterFunction = RoomLedger.Functions.MeterResult.Function;
 
@@ -59,6 +60,90 @@ public class MeterResultTests(PhotoDbFixture db) : IClassFixture<PhotoDbFixture>
 
     private static MeterPersistInput Ok(Seeded s, long value, decimal confidence = 0.95m, string? key = null) =>
         new(s.ReadingId, key ?? s.Key, true, value, confidence, "");
+
+    /** Hợp đồng DRAFT có ảnh chỉ số ban đầu (điện và nước) vừa tải lên incoming, chưa lưu. */
+    private async Task<(Guid TenancyId, string ElectricityKey, string WaterKey)> SeedOpeningAsync(
+        OpeningReadingsStatus? status = null, TenancyStatus tenancyStatus = TenancyStatus.Draft)
+    {
+        await using var ctx = db.NewDb();
+        var landlordId = Guid.NewGuid();
+        var property = new Property { LandlordId = landlordId, Name = "Nhà trọ Hoa Sen", Address = "12 Lê Lợi" };
+        var room = new Room { Property = property, LandlordId = landlordId, Code = $"P.{Random.Shared.Next(100, 999)}", MonthlyRent = 3_000_000 };
+        var tenancy = new Tenancy { Room = room, LandlordId = landlordId, Status = tenancyStatus, OpeningStatus = status };
+        tenancy.OpeningElectricityPendingKey = $"{landlordId}/{tenancy.Id}/{tenancy.Id}/{Guid.NewGuid()}.jpg";
+        tenancy.OpeningWaterPendingKey = $"{landlordId}/{tenancy.Id}/{tenancy.Id}/{Guid.NewGuid()}.jpg";
+        ctx.Tenancies.Add(tenancy);
+        await ctx.SaveChangesAsync();
+        return (tenancy.Id, tenancy.OpeningElectricityPendingKey, tenancy.OpeningWaterPendingKey);
+    }
+
+    private async Task<Tenancy> ReloadTenancyAsync(Guid id)
+    {
+        await using var ctx = db.NewDb();
+        return await ctx.Tenancies.AsNoTracking().SingleAsync(t => t.Id == id);
+    }
+
+    [Fact]
+    public async Task Prepare_OpeningPhoto_IsSentToTheAi_WithTheTenancyIdAndTheTaskOfItsMeter()
+    {
+        var o = await SeedOpeningAsync();
+
+        Assert.Equal(new MeterPrepareResult(true, o.TenancyId, o.ElectricityKey, "readElectricMeter"),
+            await NewFunction().PrepareAsync(Created(o.ElectricityKey), new TestLambdaContext()));
+        Assert.Equal(new MeterPrepareResult(true, o.TenancyId, o.WaterKey, "readWaterMeter"),
+            await NewFunction().PrepareAsync(Created(o.WaterKey), new TestLambdaContext()));
+    }
+
+    [Fact]
+    public async Task Prepare_OpeningPhoto_AfterTheTenantConfirmed_IsIgnored()
+    {
+        var o = await SeedOpeningAsync(OpeningReadingsStatus.Confirmed);
+        Assert.False((await NewFunction().PrepareAsync(Created(o.ElectricityKey), new TestLambdaContext())).Found);
+    }
+
+    [Fact]
+    public async Task Persist_OpeningResult_IsStoredOnTheTenancy_ForThatMeterOnly()
+    {
+        var o = await SeedOpeningAsync();
+
+        await NewFunction().PersistAsync(new MeterPersistInput(o.TenancyId, o.WaterKey, true, 86, 0.93m, "rõ"), new TestLambdaContext());
+
+        var t = await ReloadTenancyAsync(o.TenancyId);
+        Assert.Null(t.OpeningElectricityAi);
+        var result = OpeningAiStore.ResultFor(t, MeterKind.Water);
+        Assert.NotNull(result);
+        Assert.True(result.Readable);
+        Assert.Equal(86, result.Value);
+        Assert.Equal(0.93m, result.Confidence);
+        Assert.Null(t.OpeningElectricity);   // chỉ số đã lưu không bị đổi
+        Assert.Empty(_events.Published);
+    }
+
+    [Fact]
+    public async Task Persist_OpeningAiError_IsStoredAsUnreadable()
+    {
+        var o = await SeedOpeningAsync();
+
+        await NewFunction().PersistAsync(new MeterPersistInput(o.TenancyId, o.ElectricityKey, Error: "Throttled"), new TestLambdaContext());
+
+        var result = OpeningAiStore.ResultFor(await ReloadTenancyAsync(o.TenancyId), MeterKind.Electricity);
+        Assert.NotNull(result);
+        Assert.False(result.Readable);
+        Assert.Null(result.Value);
+        Assert.Equal("Throttled", result.Error);
+    }
+
+    [Fact]
+    public async Task Persist_OpeningResultForAReplacedPhoto_IsIgnored()
+    {
+        var o = await SeedOpeningAsync();
+
+        await NewFunction().PersistAsync(new MeterPersistInput(o.TenancyId, "old/photo.jpg", true, 5, 0.99m), new TestLambdaContext());
+
+        var t = await ReloadTenancyAsync(o.TenancyId);
+        Assert.Null(t.OpeningElectricityAi);
+        Assert.Null(t.OpeningWaterAi);
+    }
 
     [Theory]
     [InlineData(MeterKind.Electricity, "readElectricMeter")]

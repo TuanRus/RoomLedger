@@ -1194,6 +1194,10 @@ namespace RoomLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("opening_electricity");
 
+                    b.Property<string>("OpeningElectricityAi")
+                        .HasColumnType("text")
+                        .HasColumnName("opening_electricity_ai");
+
                     b.Property<string>("OpeningElectricityPendingKey")
                         .HasColumnType("text")
                         .HasColumnName("opening_electricity_pending_key");
@@ -1214,6 +1218,10 @@ namespace RoomLedger.Infrastructure.Persistence.Migrations
                     b.Property<long?>("OpeningWater")
                         .HasColumnType("bigint")
                         .HasColumnName("opening_water");
+
+                    b.Property<string>("OpeningWaterAi")
+                        .HasColumnType("text")
+                        .HasColumnName("opening_water_ai");
 
                     b.Property<string>("OpeningWaterPendingKey")
                         .HasColumnType("text")

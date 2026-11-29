@@ -825,6 +825,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenancies/{tenancyId}/opening-readings/ai-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenancyId: components["parameters"]["TenancyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI đọc ảnh đồng hồ chỉ số ban đầu vừa tải lên để điền sẵn số
+         * @description Chủ nhà tải ảnh bằng POST /uploads (OPENING_ELECTRICITY hoặc OPENING_WATER) rồi gọi endpoint này với kind tương ứng. AI đọc ảnh đang chờ (chưa lưu) bằng cùng prompt với chỉ số hằng tháng. Không đổi chỉ số đã lưu: chủ nhà xem lại, sửa nếu cần và lưu bằng PUT opening-readings. Trên AWS ảnh được đọc bởi state machine đọc đồng hồ (S3 → EventBridge → Step Functions), nên lúc đầu trả pending=true; FE gọi lại sau vài giây cho tới khi có kết quả. available=false khi AI chưa bật; readable=false khi không đọc được, nhập tay.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenancyId: components["parameters"]["TenancyId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        kind: components["schemas"]["MeterKind"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Kết quả AI đọc ảnh */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success?: boolean;
+                            message?: string;
+                            data?: {
+                                available: boolean;
+                                readable: boolean;
+                                /** Format: int64 */
+                                value?: number | null;
+                                confidence?: number | null;
+                                note?: string | null;
+                                /** @description true khi AI đang đọc ảnh, gọi lại sau vài giây */
+                                pending?: boolean;
+                            };
+                        };
+                    };
+                };
+                /** @description VALIDATION_ERROR (thiếu kind) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description INVALID_STATE (chưa có ảnh mới tải lên, người thuê đã chấp nhận, hoặc hợp đồng đã quyết toán) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenancies/{tenancyId}/opening-readings/respond": {
         parameters: {
             query?: never;

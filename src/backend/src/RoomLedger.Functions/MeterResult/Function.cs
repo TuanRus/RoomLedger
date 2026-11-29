@@ -8,6 +8,7 @@ using RoomLedger.Core.Domain;
 using RoomLedger.Core.Domain.Enums;
 using RoomLedger.Core.Services;
 using RoomLedger.Functions.Shared;
+using RoomLedger.Infrastructure.Meters;
 using RoomLedger.Infrastructure.Persistence;
 
 namespace RoomLedger.Functions.MeterResult;
@@ -16,6 +17,7 @@ namespace RoomLedger.Functions.MeterResult;
  * Hai bước trong VPC của state machine đọc đồng hồ (read-document chạy ngoài VPC nên không chạm được RDS):
  * PrepareAsync: ảnh vừa tải lên bucket incoming có phải ảnh đồng hồ đang chờ AI không; PersistAsync: ghi kết quả AI
  * vào meter_reading theo luật BR-20 (MeterReadingService.Assess) và báo chủ nhà khi cần kiểm tra.
+ * Ảnh chỉ số ban đầu của hợp đồng (key pending) đi cùng luồng: kết quả ghi vào tenancy.opening_*_ai (OpeningAiStore).
  *
  * Cả hai idempotent: state machine hay EventBridge giao lại cùng sự kiện không ghi đè chỉ số đã được chủ nhà
  * nhập hay xác nhận, và không ghi kết quả của một ảnh cũ đè lên ảnh mới hơn.
@@ -54,6 +56,13 @@ public class Function
         var key = System.Net.WebUtility.UrlDecode(input.Detail.Object.Key);
         await using var db = _db();
         var reading = await db.MeterReadings.FirstOrDefaultAsync(m => m.PhotoKey == key, ct);
+        if (reading is null && await OpeningAiStore.FindPendingAsync(db, key, ct) is { } opening)
+        {
+            // Ảnh chỉ số ban đầu: readingId mang id hợp đồng, meter-persist ghi kết quả vào hợp đồng
+            context.Logger.LogInformation($"{key}: ảnh chỉ số ban đầu của hợp đồng {opening.TenancyId}");
+            return new MeterPrepareResult(true, opening.TenancyId, key, AiTasks.For(opening.Kind));
+        }
+
         if (reading is null || reading.Status != MeterReadingStatus.PendingAi)
         {
             context.Logger.LogInformation($"Bỏ qua {key}: không phải ảnh đồng hồ đang chờ AI");
@@ -81,7 +90,19 @@ public class Function
         var ct = CancellationToken.None;
         await using var db = _db();
         var reading = await db.MeterReadings.FirstOrDefaultAsync(m => m.Id == input.ReadingId, ct);
-        if (reading is null || reading.PhotoKey != input.Key || reading.Status != MeterReadingStatus.PendingAi)
+        if (reading is null)
+        {
+            // Không có chỉ số tháng với id này: kết quả của ảnh chỉ số ban đầu (readingId là id hợp đồng)
+            var opening = new OpeningAiResult(input.Key, input is { Readable: true, Error: null } && input.Value is not null,
+                input.Error is null ? input.Value : null, input.Confidence, input.Note, input.Error);
+            var saved = await OpeningAiStore.SaveAsync(db, input.ReadingId, opening, ct);
+            context.Logger.LogInformation(saved
+                ? $"Chỉ số ban đầu của hợp đồng {input.ReadingId}: readable={opening.Readable}, confidence={opening.Confidence}"
+                : $"Bỏ qua kết quả {input.ReadingId}: không còn chờ AI cho ảnh này");
+            return;
+        }
+
+        if (reading.PhotoKey != input.Key || reading.Status != MeterReadingStatus.PendingAi)
         {
             context.Logger.LogInformation($"Bỏ qua kết quả của chỉ số {input.ReadingId}: không còn chờ AI cho ảnh này");
             return;

@@ -1,12 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, Service, computed, inject, signal } from '@angular/core';
-import { Observable, Subscription, concatMap, finalize, from, last, map, mergeMap, of, switchMap, tap, throwError, toArray } from 'rxjs';
+import { Observable, Subscription, concatMap, finalize, from, last, map, mergeMap, of, switchMap, tap, throwError, timer, toArray } from 'rxjs';
 
 import type { components } from '../../../generated/api-types';
 import { injectApi } from '../../../core/api/api-client';
 import { LandlordPropertyStore, RoomResponse } from '../../../core/data/landlord-property.store';
 import { MeStore } from '../../../core/data/me.store';
-import { NO_OPENING, OpeningReadings, toOpening } from '../../../core/data/opening-readings';
+import { NO_OPENING, OpeningKind, OpeningReadings, toOpening } from '../../../core/data/opening-readings';
 import { imageType, putPresigned, scanType, sha256Base64 } from '../shared/upload';
 import {
   Contract,
@@ -26,6 +26,24 @@ const sampleFiles = (id: string): ContractFile[] => [
   { fileId: `${id}-p1`, fileName: 'hop-dong-trang-1.jpg', contentType: 'image/jpeg', size: 942_000, url: SCAN, local: false },
   { fileId: `${id}-p2`, fileName: 'hop-dong-trang-2.jpg', contentType: 'image/jpeg', size: 945_000, url: SCAN, local: false },
 ];
+
+
+/**
+ * AI reading of an opening meter photo. available=false: the AI is off; readable=false: type the number in;
+ * pending=true: the AI on AWS is still reading the photo, ask again in a moment.
+ */
+export interface OpeningPhotoRead {
+  available: boolean;
+  readable: boolean;
+  value: number | null;
+  confidence: number | null;
+  note: string | null;
+  pending?: boolean;
+}
+
+/** How often and how many times to ask again while the AI reads an opening photo (about 40 s in total). */
+const OPENING_POLL_MS = 2_000;
+const OPENING_POLL_TRIES = 20;
 
 /** Sample meter photos reuse the sample scan image. */
 const SAMPLE_OPENING: OpeningReadings = { ...NO_OPENING, electricity: 1_204, water: 86, electricityPhotoUrl: SCAN, waterPhotoUrl: SCAN };
@@ -348,6 +366,23 @@ export class ContractsStore {
       switchMap(() => this.reloadTenancy(c.tenancyId)),
       finalize(() => this.savingOpening.set(false)),
     );
+  }
+
+  /**
+   * API: uploads a newly picked opening meter photo right away and asks the AI to read it
+   * (POST /tenancies/{id}/opening-readings/ai-read). On AWS the photo is read by the meter-reading workflow, so the
+   * answer is pending at first: ask again every 2 s until there is a result. Nothing is saved; the landlord checks
+   * the number and saves as before.
+   */
+  readOpeningByApi(tenancyId: string, kind: OpeningKind, file: File): Observable<OpeningPhotoRead> {
+    const api = this.api;
+    if (!api) return throwError(() => new Error('readOpeningByApi needs the API'));
+    const targetType = kind === 'ELECTRICITY' ? 'OPENING_ELECTRICITY' : 'OPENING_WATER';
+    const ask = (triesLeft: number): Observable<OpeningPhotoRead> =>
+      api.post<OpeningPhotoRead>(`/tenancies/${tenancyId}/opening-readings/ai-read`, { kind }).pipe(
+        switchMap((r) => (r.pending && triesLeft > 0 ? timer(OPENING_POLL_MS).pipe(switchMap(() => ask(triesLeft - 1))) : of(r))),
+      );
+    return this.uploadOpeningPhoto(tenancyId, targetType, file).pipe(switchMap(() => ask(OPENING_POLL_TRIES)));
   }
 
   private uploadOpeningPhoto(tenancyId: string, targetType: 'OPENING_ELECTRICITY' | 'OPENING_WATER', file: File): Observable<number> {

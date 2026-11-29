@@ -1,6 +1,7 @@
 import { NgOptimizedImage, NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
 import { FieldTree, FormField, form, schema, submit, validate } from '@angular/forms/signals';
+import { finalize } from 'rxjs';
 
 import { OpeningKind, monthLabel, parseReading } from '../../../core/data/opening-readings';
 import { Viewport } from '../../../core/layout/viewport';
@@ -156,6 +157,10 @@ export class ContractsPage {
   protected readonly openingPreview = signal<{ electricity?: string; water?: string }>({});
   protected readonly openingError = signal<string | null>(null);
   protected readonly openingNotice = signal<string | null>(null);
+  /** AI reading of a just-picked opening photo: in progress, and the line shown under the photo afterwards. */
+  protected readonly openingAiBusy = signal<{ electricity?: boolean; water?: boolean }>({});
+  protected readonly openingAiNote = signal<{ electricity?: string; water?: string }>({});
+  private readonly lastOpeningPick: { electricity?: File; water?: File } = {};
 
   protected readonly dragging = signal(false);
   protected readonly uploadErrors = signal<string[]>([]);
@@ -276,6 +281,37 @@ export class ContractsPage {
     const key = kind === 'ELECTRICITY' ? 'electricity' : 'water';
     this.openingFiles.update((f) => ({ ...f, [key]: file }));
     this.openingPreview.update((p) => ({ ...p, [key]: url }));
+    this.readOpening(kind, file);
+  }
+
+  /** Uploads the picked photo now and lets the AI fill in the number; the landlord can still change it before saving. */
+  private readOpening(kind: OpeningKind, file: File): void {
+    const c = this.selected();
+    if (this.store.sample || !c || hasNoTenancy(c)) return;
+    const key = kind === 'ELECTRICITY' ? 'electricity' : 'water';
+    this.lastOpeningPick[key] = file;
+    this.openingAiBusy.update((b) => ({ ...b, [key]: true }));
+    this.openingAiNote.update((n) => ({ ...n, [key]: undefined }));
+    const failed = 'AI chưa đọc được ảnh này, nhập số tay.';
+    this.store
+      .readOpeningByApi(c.tenancyId, kind, file)
+      .pipe(finalize(() => this.lastOpeningPick[key] === file && this.openingAiBusy.update((b) => ({ ...b, [key]: false }))))
+      .subscribe({
+        next: (r) => {
+          if (this.lastOpeningPick[key] !== file) return;
+          // Already uploaded: saving keeps this photo without uploading it again.
+          this.openingFiles.update((f) => (f[key] === file ? { ...f, [key]: undefined } : f));
+          if (r.readable && r.value != null) {
+            this.openingModel.update((m) => ({ ...m, [key]: String(r.value) }));
+            const sure = r.confidence != null && r.confidence < 0.8 ? ' Độ tin cậy thấp, xem kỹ ảnh.' : '';
+            this.openingAiNote.update((n) => ({ ...n, [key]: `AI đọc được ${r.value}. Kiểm tra lại với ảnh trước khi lưu.${sure}` }));
+          } else {
+            // AI off, unreadable photo, or still no answer after polling: say so instead of leaving the field silently empty.
+            this.openingAiNote.update((n) => ({ ...n, [key]: r.available ? failed : 'AI đọc ảnh chưa bật, nhập số tay.' }));
+          }
+        },
+        error: () => this.lastOpeningPick[key] === file && this.openingAiNote.update((n) => ({ ...n, [key]: failed })),
+      });
   }
 
   protected saveOpening(): void {
@@ -311,6 +347,7 @@ export class ContractsPage {
   private resetOpeningPick(): void {
     this.openingFiles.set({});
     this.openingPreview.set({});
+    this.openingAiNote.set({});
     this.openingError.set(null);
     this.openingNotice.set(null);
   }
