@@ -1,0 +1,202 @@
+@if (store.status() === 'idle' || store.status() === 'loading') {
+  <p class="muted" role="status">Đang tải hợp đồng…</p>
+} @else if (store.status() === 'error') {
+  <div class="banner err" role="alert"><app-icon name="i-alert" /><span>{{ store.error() }}</span><button type="button" class="btn sec sm" (click)="retry()">Thử lại</button></div>
+} @else if (contract(); as c) {
+@let d = decision();
+
+<ng-template #scan>
+<div class="scan-col">
+  @if (c.scanUrl) {
+    <button type="button" class="scan" (click)="openScan()" aria-label="Phóng to trang 1 bản scan hợp đồng">
+      @if (store.sample) {
+        <img [ngSrc]="c.scanUrl" width="900" height="1270" [alt]="'Trang 1 bản scan hợp đồng thuê phòng ' + c.roomCode" priority>
+      } @else {
+        <img [src]="c.scanUrl" width="900" height="1270" [alt]="'Trang 1 bản scan hợp đồng thuê phòng ' + c.roomCode">
+      }
+      <span class="tag">{{ store.sample ? 'Trang 1/' + c.pages : c.pages + ' tệp' }} · bấm để phóng to</span>
+    </button>
+  }
+  @if (!viewport.isPhone()) {
+    @for (f of pdfs(); track f.url) {
+      <iframe class="pdf" [src]="f.embed" [title]="'Bản scan hợp đồng ' + c.roomCode + ' (' + f.name + ')'"></iframe>
+    }
+  }
+  @if (docs().length) {
+    <ul class="files" aria-label="Các tệp bản scan hợp đồng">
+      @for (f of docs(); track f.url) {
+        <li>
+          <a class="file" [href]="f.url" target="_blank" rel="noopener" [attr.aria-label]="'Mở ' + f.name + ' trong thẻ mới'">
+            <app-icon name="i-doc" />
+            <span class="grow"><b>{{ f.name }}</b><span class="small muted">{{ size(f.size) }} · bấm để mở bản scan</span></span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+  @if (!c.scanUrl && !docs().length) {
+    <p class="small muted">Chưa có bản scan để xem trực tiếp.</p>
+  }
+</div>
+</ng-template>
+
+<ng-template #terms>
+  <dl class="kv terms">
+    <dt>Tiền phòng</dt><dd class="money">{{ c.monthlyRent | vnd }}</dd>
+    <dt>Tiền cọc</dt><dd class="money">{{ c.deposit | vnd }}</dd>
+    <dt>Thời hạn</dt><dd>{{ c.startDate }} – {{ c.endDate }}</dd>
+    <dt>Điện / nước</dt><dd>{{ c.electricityRate | vnd }} · {{ c.waterRate | vnd }}</dd>
+  </dl>
+</ng-template>
+
+<ng-template #openingSection>
+  @let o = opening();
+  @if (o.status) {
+    <section class="opening" aria-labelledby="opening-title">
+      <h3 id="opening-title">Chỉ số điện nước ban đầu@if (openingMonth()) { · {{ openingMonth() }} }</h3>
+      <p class="small muted">Chủ nhà ghi lúc nhận phòng, kèm ảnh đồng hồ. Hóa đơn tính từ tháng sau.</p>
+      <ul class="meters">
+        <li>
+          <span class="grow"><span class="small muted">Điện</span><b>{{ o.electricity }} kWh</b></span>
+          @if (o.electricityPhotoUrl) { <a [href]="o.electricityPhotoUrl" target="_blank" rel="noopener" aria-label="Mở ảnh đồng hồ điện trong thẻ mới"><img [src]="o.electricityPhotoUrl" width="96" height="72" alt="Ảnh đồng hồ điện"></a> }
+        </li>
+        <li>
+          <span class="grow"><span class="small muted">Nước</span><b>{{ o.water }} m³</b></span>
+          @if (o.waterPhotoUrl) { <a [href]="o.waterPhotoUrl" target="_blank" rel="noopener" aria-label="Mở ảnh đồng hồ nước trong thẻ mới"><img [src]="o.waterPhotoUrl" width="96" height="72" alt="Ảnh đồng hồ nước"></a> }
+        </li>
+      </ul>
+      @switch (o.status) {
+        @case ('CONFIRMED') {
+          <div class="banner ok" role="status"><app-icon name="i-check-c" /><span><b>Bạn đã chấp nhận chỉ số ban đầu.</b></span></div>
+        }
+        @case ('DISPUTED') {
+          <div class="banner info" role="status"><app-icon name="i-talk" /><span><b>Đã gửi khiếu nại chỉ số {{ o.disputeKind === 'WATER' ? 'nước' : 'điện' }}.</b> Chủ nhà sửa xong sẽ gửi lại để bạn xem.</span></div>
+          @if (o.disputeReason) { <p class="quote">{{ o.disputeReason }}</p> }
+        }
+        @default {
+          @if (store.openingError(); as oerr) {
+            <div class="banner err" role="alert"><app-icon name="i-alert" /><span>{{ oerr }}</span></div>
+          }
+          @if (disputing()) {
+            @let df0 = df.reason();
+            <form class="reject" (submit)="sendDispute($event)" novalidate>
+              <div class="field">
+                <span class="label" id="dispute-kind-l">Đồng hồ nào chưa đúng?</span>
+                <div class="btns" role="group" aria-labelledby="dispute-kind-l">
+                  <button type="button" class="btn sec" [class.on]="disputeKind() === 'ELECTRICITY'" [attr.aria-pressed]="disputeKind() === 'ELECTRICITY'" (click)="disputeKind.set('ELECTRICITY')">Điện</button>
+                  <button type="button" class="btn sec" [class.on]="disputeKind() === 'WATER'" [attr.aria-pressed]="disputeKind() === 'WATER'" (click)="disputeKind.set('WATER')">Nước</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="dispute-reason">Lý do</label>
+                <textarea id="dispute-reason" class="input area" rows="3" [formField]="df.reason"
+                  placeholder="Ví dụ: đồng hồ điện thực tế là 1.230 kWh"
+                  [class.is-error]="df0.touched() && df0.invalid()" [attr.aria-invalid]="df0.touched() && df0.invalid()"></textarea>
+                @if (df0.touched() && df0.invalid()) { <span class="err"><app-icon name="i-alert" size="sm" />{{ df0.errors()[0].message }}</span> }
+              </div>
+              <div class="btns">
+                <button type="button" class="btn sec" (click)="cancelDispute()">Hủy</button>
+                <button type="submit" class="btn" [disabled]="store.openingBusy()">Gửi khiếu nại</button>
+              </div>
+            </form>
+          } @else {
+            <div class="btns">
+              <button type="button" class="btn sec" (click)="startDispute()">Khiếu nại</button>
+              <button type="button" class="btn grow" [disabled]="store.openingBusy()" (click)="confirmOpening()"><app-icon name="i-check" />Chấp nhận chỉ số</button>
+            </div>
+          }
+        }
+      }
+    </section>
+  }
+</ng-template>
+
+<ng-template #actions>
+  @switch (d.status) {
+    @case ('CONFIRMED') {
+      <div class="banner ok" role="status"><app-icon name="i-check-c" /><span><b>Bạn đã xác nhận hợp đồng@if (d.at) { ngày {{ d.at }}}.</b> Các điều khoản này dùng để tính hóa đơn hằng tháng.</span></div>
+    }
+    @case ('REJECTED') {
+      <div class="banner info" role="status"><app-icon name="i-talk" /><span><b>Đã gửi lý do cho chủ nhà@if (d.at) { ngày {{ d.at }}}.</b> Chủ nhà sửa xong sẽ gửi lại để bạn xác nhận.</span></div>
+      <p class="quote">{{ d.reason }}</p>
+      @if (store.sample) {
+        <button type="button" class="btn ghost" (click)="review()"><app-icon name="i-refresh" />Xem lại và xác nhận</button>
+      }
+    }
+    @case ('NONE') {
+      <p class="small muted">Hợp đồng này chưa gửi cho bạn xác nhận.</p>
+    }
+    @default {
+      @if (store.actionError(); as err) {
+        <div class="banner err" role="alert"><app-icon name="i-alert" /><span>{{ err }}</span></div>
+      }
+      @if (rejecting()) {
+        @let rf = f.reason();
+        <form class="reject" (submit)="sendReject($event)" novalidate>
+          <div class="field">
+            <label for="reject-reason">Chỗ nào chưa đúng?</label>
+            <textarea #reasonBox id="reject-reason" class="input area" rows="4" [formField]="f.reason"
+              placeholder="Ví dụ: tiền cọc trong bản giấy là 2.500.000 đ"
+              [class.is-error]="rf.touched() && rf.invalid()" [attr.aria-invalid]="rf.touched() && rf.invalid()"
+              aria-describedby="reject-count reject-err"></textarea>
+            <div class="under">
+              <span class="err" id="reject-err">
+                @if (rf.touched() && rf.invalid()) { <app-icon name="i-alert" size="sm" />{{ rf.errors()[0].message }} }
+              </span>
+              <span class="help count" id="reject-count">{{ model().reason.trim().length }}/{{ min }} ký tự tối thiểu</span>
+            </div>
+          </div>
+          <div class="btns">
+            <button type="button" class="btn sec" (click)="cancelReject()">Hủy</button>
+            <button type="submit" class="btn" [disabled]="store.busy()">Gửi cho chủ nhà</button>
+          </div>
+        </form>
+      } @else {
+        <p class="small muted">Có chỗ chưa đúng? Bấm “Không đúng” để ghi lý do (ít nhất {{ min }} ký tự) gửi chủ nhà.</p>
+        <div class="btns">
+          <button type="button" class="btn sec" (click)="startReject()">Không đúng</button>
+          <button type="button" class="btn grow" [disabled]="store.busy()" (click)="confirm()"><app-icon name="i-check" />Xác nhận đúng</button>
+        </div>
+      }
+    }
+  }
+</ng-template>
+
+@if (!viewport.isPhone()) {
+  <div class="top"><div><h1>Hợp đồng {{ c.roomCode }}</h1><p class="sub">{{ c.propertyName }} · {{ c.startDate }} – {{ c.endDate }}</p></div></div>
+  <div class="cols">
+    <ng-container [ngTemplateOutlet]="scan" />
+    <section class="panel side" aria-labelledby="terms-title">
+      <h2 id="terms-title">Điều khoản chủ nhà đã nhập</h2>
+      <p class="small muted">So với bản scan bên trái. Hóa đơn hằng tháng tính theo các số này.</p>
+      <ng-container [ngTemplateOutlet]="terms" />
+      <ng-container [ngTemplateOutlet]="openingSection" />
+      <ng-container [ngTemplateOutlet]="actions" />
+    </section>
+  </div>
+} @else {
+  <div class="m-head"><h1>Hợp đồng {{ c.roomCode }}</h1></div>
+  <div class="m-body">
+    <ng-container [ngTemplateOutlet]="scan" />
+    <div class="sheet"><ng-container [ngTemplateOutlet]="terms" /></div>
+    <ng-container [ngTemplateOutlet]="openingSection" />
+    <ng-container [ngTemplateOutlet]="actions" />
+  </div>
+}
+
+@if (c.scanUrl) {
+  <dialog #scanDialog class="scan-dialog" aria-label="Bản scan hợp đồng">
+    <div class="sd-head">
+      <h2>Hợp đồng {{ c.roomCode }} · trang 1/{{ c.pages }}</h2>
+      <button type="button" class="iconbtn" aria-label="Đóng" (click)="closeScan()"><app-icon name="i-x" /></button>
+    </div>
+    @if (store.sample) {
+      <img [ngSrc]="c.scanUrl" width="900" height="1270" alt="Trang 1 bản scan hợp đồng, phóng to">
+    } @else {
+      <img [src]="c.scanUrl" width="900" height="1270" alt="Trang 1 bản scan hợp đồng, phóng to">
+    }
+  </dialog>
+}
+} @else {
+  <div class="empty" role="status"><h1>Chưa có hợp đồng</h1><p class="muted">Khi chủ nhà gửi hợp đồng, bạn xem và xác nhận ở đây.</p></div>
+}

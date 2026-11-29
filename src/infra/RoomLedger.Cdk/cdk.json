@@ -1,6 +1,13 @@
 {
   "app": "dotnet run --project RoomLedger.Cdk.csproj",
   "context": {
-    "region": "ap-southeast-1"
+    "stage": "dev",
+    "region": "ap-southeast-2",
+    "githubRepo": "TuanRus/RoomLedger",
+    "githubBranches": {
+      "dev": "develop",
+      "demo": "main",
+      "prod": "main"
+    }
   }
 }

@@ -1,0 +1,71 @@
+@let o = store.overview();
+@let s = o.summary;
+
+<app-load-state [status]="store.status()" [error]="store.error()" [showMissing]="false" (retry)="store.reload()" />
+
+@if (property.missing()) {
+  <div class="top">
+    <div>
+      <h1>Chào{{ o.landlordName ? ' ' + o.landlordName : '' }}</h1>
+      <p class="sub">Bắt đầu bằng việc tạo nhà trọ của bạn.</p>
+    </div>
+  </div>
+  <ol class="steps" aria-label="Các bước bắt đầu">
+    <li><b>Tạo nhà trọ</b> với địa chỉ và đơn giá điện, nước.</li>
+    <li><a routerLink="/landlord/rooms">Thêm phòng</a> vào nhà trọ.</li>
+    <li>Mời người thuê ở dòng phòng trống.</li>
+  </ol>
+  <app-create-property-form (created)="onPropertyCreated()" />
+} @else {
+
+<div class="top">
+  <div>
+    <h1>Chào{{ o.landlordName ? ' ' + o.landlordName : '' }}</h1>
+    <p class="sub">Tháng {{ o.period | period }}@if (o.captureWindow) { · ghi chỉ số {{ o.captureWindow }} }@if (o.paymentDue) { · hạn thanh toán {{ o.paymentDue }} }</p>
+  </div>
+</div>
+
+@if (property.roomsLoaded() && !s.rooms.total) {
+  <section class="card next" aria-labelledby="next-h">
+    <h2 id="next-h">Nhà trọ đã sẵn sàng, thêm phòng đầu tiên</h2>
+    <p class="muted">Sau khi thêm phòng, bấm Mời người thuê ở dòng phòng đó.</p>
+    <a class="btn" routerLink="/landlord/rooms">Thêm phòng</a>
+  </section>
+}
+
+<section aria-labelledby="q-h">
+  <h2 id="q-h" class="q-h">Việc cần làm <span class="muted">{{ queue().length }}</span></h2>
+  <ol class="queue">
+    @for (q of queue(); track q.id) {
+      <li>
+        <a class="q" [routerLink]="q.link">
+          <span class="q-ic" [class.warn]="q.tone === 'warn'" [class.err]="q.tone === 'err'"><app-icon [name]="q.icon" /></span>
+          <span class="q-txt">
+            <b>{{ q.title }}</b>
+            <span class="q-detail">{{ q.detail }}</span>
+            @if (q.progress != null) {
+              <span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="q.progress" [attr.aria-label]="'Đã ghi ' + q.value + ' phòng'"><i [style.width.%]="q.progress"></i></span>
+            }
+          </span>
+          <span class="q-val" [class.err]="q.tone === 'err'">
+            @if (q.money != null) { {{ q.money | vnd }} } @else { {{ q.value }} }
+          </span>
+          <span class="q-go"><app-icon name="i-chev" /></span>
+        </a>
+      </li>
+    } @empty {
+      @if (store.status() === 'ready') {
+        <li class="q-done">Không còn việc nào cho tháng {{ o.period | period }}.</li>
+      }
+    }
+  </ol>
+</section>
+
+<p class="later">
+  @if (s.lastPeriod; as last) {
+    Tháng {{ last.period | period }}: <a routerLink="/landlord/invoices">đã thu {{ last.paid }}/{{ last.total }} hóa đơn</a>
+    ·
+  }
+  <a routerLink="/landlord/rooms">{{ s.rooms.occupied }}/{{ s.rooms.total }} phòng đang thuê, {{ s.rooms.vacant }} trống</a>
+</p>
+}

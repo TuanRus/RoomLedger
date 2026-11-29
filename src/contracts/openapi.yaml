@@ -1,21 +1,1376 @@
 openapi: 3.0.3
 info:
   title: RoomLedger API
-  version: 0.1.0
+  version: 0.8.0
+  description: |
+    Hợp đồng API giữa Backend và Frontend (tab 4 "API cho FE").
+    Phiên bản x.y.z: sửa chính tả, từ ngữ → z; thêm, bớt, đổi endpoint hoặc trường → y; làm lại lớn → x.
+    0.3.0: thêm MD-04 (xóa ảnh, xác nhận biên bản, chỉ số điện nước ban đầu) và MD-06 (trả phòng, danh sách ảnh, gửi so sánh, mục so sánh, tính tiền, khiếu nại).
+    0.4.0: MD-06-FE-05 quyết toán (GET/POST /tenancies/{tenancyId}/settlement), finalPeriod trên biên bản trả phòng, gửi biên bản cần ảnh đồng hồ tháng cuối (FINAL_READING_MISSING).
+    0.4.1: POST /uploads ghi rõ 403 FORBIDDEN khi chủ nhà gửi ảnh vào biên bản trả phòng (BR-25); không đổi endpoint hay trường.
+    0.5.0: MD-07 kết thúc hợp đồng và chuyển phòng (POST, GET, DELETE /tenancies/{tenancyId}/end, POST /tenancies/{tenancyId}/end:finish), ALREADY_INVOICED, lý do bỏ qua ENDING_TENANCY khi lập hóa đơn hàng loạt.
+    0.5.1: EndTenancyResponse.deposit (chỉ hiển thị); chỉ số điện nước duy nhất theo (hợp đồng, kỳ, đồng hồ) để người thuê sau dùng lại cùng kỳ; hủy kết thúc xóa chỉ số cuối chưa xác nhận; sự kiện TenancyMoved khi chuyển phòng.
+    0.6.0: thông tin chuyển khoản theo nhà trọ (GET, PUT /properties/{propertyId}/payment-info, mã QR qua POST /uploads PROPERTY_QR rồi POST payment-info/qr:confirm, DELETE payment-info/qr, DELETE payment-info), PATCH /properties/{propertyId} đổi đơn giá, InvoiceDetailResponse.payment, QR_NOT_UPLOADED.
+    0.7.0: người thuê gửi ảnh chuyển khoản cho hóa đơn SENT (POST /uploads INVOICE_PAYMENT rồi POST /invoices/{invoiceId}/payment-proof/confirm), InvoiceDetailResponse.paymentProofUrl/paymentProofAt, PAYMENT_PROOF_NOT_UPLOADED. Ảnh chỉ để chủ nhà đối chiếu, không đổi trạng thái hóa đơn.
+    0.8.0: chỉ số điện nước ban đầu kèm ảnh trong hợp đồng (PUT /tenancies/{tenancyId}/opening-readings, POST /tenancies/{tenancyId}/opening-readings/respond, POST /uploads OPENING_ELECTRICITY và OPENING_WATER, TenancyDetailResponse.opening); mời người thuê cần có chỉ số ban đầu; tháng bắt đầu thuê là mốc nên POST /rooms/{roomId}/meter-readings từ chối tháng đó và các tháng trước, GET /properties/{propertyId}/meter-readings bỏ phòng chưa qua tháng bắt đầu.
+    Bản này có đầy đủ MD-01, MD-02, MD-03, MD-05 và POST /uploads (Tuấn).
+    Các endpoint MD-04, MD-06, MD-07 do Sang bổ sung.
+    Mọi phản hồi thành công có dạng {success, message, data}; lỗi có dạng ApiError.
+    Tiền là số nguyên VND, thời gian ISO 8601 UTC, enum UPPER_SNAKE_CASE, tên trường camelCase.
 servers:
   - url: /api/v1
+security:
+  - cognito: []
+
 paths:
   /health:
     get:
-      summary: Kiểm tra API
+      tags: [Chung]
+      summary: Kiểm tra API sống
+      security: []
+      responses:
+        "200": { description: OK }
+
+  /me:
+    get:
+      tags: [MD-01]
+      summary: Hồ sơ người dùng hiện tại (MD-01-FE-02)
+      responses:
+        "200": { $ref: "#/components/responses/Me" }
+        "401": { $ref: "#/components/responses/Error" }
+
+  /invites/{token}:
+    get:
+      tags: [MD-01]
+      summary: Xem trước lời mời, không cần token (MD-01-FE-04)
+      security: []
+      parameters: [{ $ref: "#/components/parameters/InviteToken" }]
+      responses:
+        "200": { $ref: "#/components/responses/InvitePreview" }
+        "410": { $ref: "#/components/responses/Error" }
+  /invites/{token}/accept:
+    post:
+      tags: [MD-01]
+      summary: Người thuê nhận lời mời; email trong token phải trùng email được mời (BR-04)
+      parameters: [{ $ref: "#/components/parameters/InviteToken" }]
+      responses:
+        "200": { $ref: "#/components/responses/AcceptInvite" }
+        "403": { description: INVITE_EMAIL_MISMATCH, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "410": { description: INVITE_INVALID, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenant/home:
+    get:
+      tags: [MD-01]
+      summary: Trang chủ người thuê
+      responses:
+        "200": { $ref: "#/components/responses/TenantHome" }
+
+  /properties:
+    get:
+      tags: [MD-02]
+      summary: Danh sách nhà trọ của chủ nhà (MD-02-FE-01)
+      parameters: [{ $ref: "#/components/parameters/Limit" }, { $ref: "#/components/parameters/Cursor" }]
+      responses:
+        "200": { $ref: "#/components/responses/PropertyPage" }
+    post:
+      tags: [MD-02]
+      summary: Tạo nhà trọ (BR-05)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreatePropertyRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/Property" }
+        "400": { $ref: "#/components/responses/Error" }
+  /properties/{propertyId}:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    patch:
+      tags: [MD-02]
+      summary: Đổi đơn giá điện, nước, phí dịch vụ của nhà trọ (chỉ chủ nhà)
+      description: "Chỉ gửi trường cần đổi (ít nhất một trường, thiếu thì VALIDATION_ERROR với field body); luật giá trị như POST /properties. Giá mới áp cho hóa đơn lập sau đó, hóa đơn đã lập giữ nguyên. Thứ tự ưu tiên: giá điện, nước đã khóa trong hợp đồng (phiên bản LOCKED) thắng giá nhà trọ khi lập hóa đơn; giá nhà trọ là giá gợi ý khi lập điều khoản mới và giá dự phòng cho hóa đơn cuối khi hợp đồng chưa có điều khoản. Phí dịch vụ luôn lấy từ nhà trọ lúc lập hóa đơn."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdatePropertyRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Property" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /properties/{propertyId}/payment-info:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    get:
+      tags: [MD-05]
+      summary: Thông tin chuyển khoản của nhà trọ (chủ nhà)
+      responses:
+        "200": { $ref: "#/components/responses/PaymentInfo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [MD-05]
+      summary: Lưu ngân hàng, số tài khoản, chủ tài khoản và mẫu nội dung chuyển khoản
+      description: "Số tài khoản được lưu chỉ gồm chữ số. Mẫu bỏ trống thì dùng mặc định \"{room} T{month}\"; chỉ cho phép {room} (mã phòng bỏ dấu chấm, khoảng trắng: P.204 → P204), {month} (2 chữ số), {year} (4 chữ số), {period} (YYYY-MM)."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdatePaymentInfoRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/PaymentInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [MD-05]
+      summary: Xóa toàn bộ thông tin chuyển khoản (kèm mã QR)
+      description: "Xóa ngân hàng, số tài khoản, chủ tài khoản, mẫu nội dung và mã QR (file trên S3 xóa best-effort). Hóa đơn sau đó có payment = null."
+      responses:
+        "200": { $ref: "#/components/responses/PaymentInfo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /properties/{propertyId}/payment-info/qr:confirm:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    post:
+      tags: [MD-05]
+      summary: Xác nhận đã tải mã QR lên S3
+      description: "Gọi sau khi PUT file lên link từ POST /uploads (targetType PROPERTY_QR). Hệ thống kiểm file có trên S3 và ≤ 2 MB, chép sang nơi lưu bền, thay QR cũ (nếu có) rồi qrStatus = RECEIVED. QR cũ vẫn dùng được cho tới lúc xác nhận thành công. Gọi lại khi không có yêu cầu tải mới và đã có QR thì trả thông tin hiện tại (200). Chủ nhà xin link tải mới giữa lúc đang xác nhận → 409 VERSION_CONFLICT (yêu cầu mới được giữ)."
+      responses:
+        "200": { $ref: "#/components/responses/PaymentInfo" }
+        "400": { description: "INVALID_FILE (file quá 2 MB, đã bị xóa)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "QR_NOT_UPLOADED (chưa thấy file trên S3, tải lại rồi xác nhận lại), INVALID_STATE (chưa xin link tải lên) hoặc VERSION_CONFLICT (vừa xin link tải mới)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /properties/{propertyId}/payment-info/qr:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    delete:
+      tags: [MD-05]
+      summary: Xóa mã QR nhận tiền
+      responses:
+        "200": { $ref: "#/components/responses/PaymentInfo" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /properties/{propertyId}/rooms:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    get:
+      tags: [MD-02]
+      summary: Danh sách phòng kèm trạng thái hiển thị (BR-08)
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/RoomDisplayStatus" } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200": { $ref: "#/components/responses/RoomPage" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [MD-02]
+      summary: Tạo phòng và khu vực; tự thêm khu vực "Đồng hồ điện nước" (BR-06)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateRoomRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/Room" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: ROOM_CODE_EXISTS, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /rooms/{roomId}:
+    parameters: [{ $ref: "#/components/parameters/RoomId" }]
+    get:
+      tags: [MD-02]
+      summary: Chi tiết phòng, khu vực, hợp đồng hiện tại
+      responses:
+        "200": { $ref: "#/components/responses/RoomDetail" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [MD-02]
+      summary: Sửa giá và/hoặc khu vực, gửi kèm version (BR-07)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdateRoomRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Room" }
+        "409": { description: ROOM_OCCUPIED hoặc VERSION_CONFLICT, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
+  /rooms/{roomId}/tenancies:
+    parameters: [{ $ref: "#/components/parameters/RoomId" }]
+    post:
+      tags: [MD-03]
+      summary: Tạo hợp đồng nháp DRAFT và phiên bản v1; đã có bản nháp thì trả 200 với bản đó (MD-03-FE-01)
+      responses:
+        "201": { $ref: "#/components/responses/Tenancy" }
+        "200": { $ref: "#/components/responses/Tenancy" }
+        "409": { $ref: "#/components/responses/Error" }
+  /tenancies/{tenancyId}:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    get:
+      tags: [MD-03]
+      summary: Hợp đồng, các phiên bản (mới nhất trước), điều khoản, file (presigned GET 5 phút)
+      responses:
+        "200": { $ref: "#/components/responses/Tenancy" }
+        "404": { $ref: "#/components/responses/Error" }
+  /tenancies/{tenancyId}/versions:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-03]
+      summary: Thêm phiên bản ADDENDUM hoặc RENEWAL (BR-14); bản trước bị REJECTED thì tạo bản thay thế cùng loại
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateTenancyVersionRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/TenancyVersion" }
+        "409": { $ref: "#/components/responses/Error" }
+  /tenancies/{tenancyId}/versions/{v}/terms:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }, { $ref: "#/components/parameters/VersionNumber" }]
+    patch:
+      tags: [MD-03]
+      summary: Lưu điều khoản sau khi sửa số AI đọc (BR-11)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdateTermsRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/TenancyVersion" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { description: RECORD_LOCKED hoặc INVALID_STATE, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/invites:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-03]
+      summary: Tạo link mời gắn email, hạn 72 giờ, gửi qua SES; lời mời cũ bị thu hồi (BR-12)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateInviteRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/Invite" }
+        "400": { description: INVALID_EMAIL, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "409": { description: "INVALID_STATE (hợp đồng đã có người thuê, chưa lưu điều khoản, hoặc chưa nhập chỉ số điện nước ban đầu kèm đủ hai ảnh)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/opening-readings:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    put:
+      tags: [MD-03]
+      summary: Chủ nhà nhập chỉ số điện nước ban đầu của hợp đồng kèm ảnh hai đồng hồ
+      description: "Chỉ số thuộc tháng bắt đầu thuê (opening.period). Ảnh tải trước bằng POST /uploads (OPENING_ELECTRICITY, OPENING_WATER, targetId là tenancyId) rồi PUT lên link; mỗi đồng hồ phải có ảnh (mới tải hoặc đã lưu lần trước). Hệ thống chép ảnh sang nơi lưu bền. Lưu xong trạng thái là PENDING_CONFIRM và khiếu nại cũ bị xóa. Phải lưu trước khi mời người thuê."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SetOpeningReadingsRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/OpeningReadings" }
+        "400": { description: VALIDATION_ERROR (thiếu hoặc âm), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "INVALID_STATE (thiếu ảnh một đồng hồ, người thuê đã chấp nhận, hợp đồng đã quyết toán, hoặc đã có chỉ số tháng được xác nhận)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/opening-readings/ai-read:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-03]
+      summary: AI đọc ảnh đồng hồ chỉ số ban đầu vừa tải lên để điền sẵn số
+      description: "Chủ nhà tải ảnh bằng POST /uploads (OPENING_ELECTRICITY hoặc OPENING_WATER) rồi gọi endpoint này với kind tương ứng. AI đọc ảnh đang chờ (chưa lưu) bằng cùng prompt với chỉ số hằng tháng. Không đổi chỉ số đã lưu: chủ nhà xem lại, sửa nếu cần và lưu bằng PUT opening-readings. Trên AWS ảnh được đọc bởi state machine đọc đồng hồ (S3 → EventBridge → Step Functions), nên lúc đầu trả pending=true; FE gọi lại sau vài giây cho tới khi có kết quả. available=false khi AI chưa bật; readable=false khi không đọc được, nhập tay."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { $ref: "#/components/schemas/MeterKind" }
+      responses:
+        "200":
+          description: Kết quả AI đọc ảnh
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    required: [available, readable]
+                    properties:
+                      available: { type: boolean }
+                      readable: { type: boolean }
+                      value: { type: integer, format: int64, nullable: true }
+                      confidence: { type: number, nullable: true }
+                      note: { type: string, nullable: true }
+                      pending: { type: boolean, description: "true khi AI đang đọc ảnh, gọi lại sau vài giây" }
+        "400": { description: VALIDATION_ERROR (thiếu kind), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "INVALID_STATE (chưa có ảnh mới tải lên, người thuê đã chấp nhận, hoặc hợp đồng đã quyết toán)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/opening-readings/respond:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-03]
+      summary: Người thuê chấp nhận hoặc khiếu nại một trong hai chỉ số điện nước ban đầu
+      description: "Chỉ khi opening.status là PENDING_CONFIRM. CONFIRM → CONFIRMED (chủ nhà không sửa được nữa). REJECT cần kind (ELECTRICITY hoặc WATER) và reason 3 đến 1000 ký tự → DISPUTED; chủ nhà sửa và lưu lại thì quay về PENDING_CONFIRM. Khiếu nại phát sự kiện OpeningReadingsDisputed."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RespondOpeningReadingsRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/OpeningReadings" }
+        "400": { description: "VALIDATION_ERROR (thiếu decision, hoặc REJECT thiếu kind hoặc reason)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE (không ở trạng thái chờ xác nhận), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/versions/{v}/confirm:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }, { $ref: "#/components/parameters/VersionNumber" }]
+    post:
+      tags: [MD-03]
+      summary: Người thuê xác nhận, hoặc báo "Không đúng" kèm lý do ≥ 10 ký tự (BR-13)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ConfirmTenancyVersionRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/TenancyVersion" }
+        "409": { description: RECORD_LOCKED hoặc INVALID_STATE, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
+  /uploads:
+    post:
+      tags: [Chung]
+      summary: Xin presigned PUT URL (hạn 5 phút, bắt buộc x-amz-checksum-sha256)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateUploadRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/UploadUrl" }
+        "400": { description: INVALID_FILE hoặc VALIDATION_ERROR, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { description: "FORBIDDEN: ảnh biên bản trả phòng chỉ người thuê gửi (BR-25); chủ nhà gửi vào biên bản trả phòng → 403", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "409": { description: "RECORD_LOCKED, INVALID_STATE hoặc PERIOD_CLOSED", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
+  /properties/{propertyId}/meter-readings:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    get:
+      tags: [MD-05]
+      summary: Bảng chỉ số của kỳ cho mọi phòng đang thuê (MD-05-FE-02)
+      parameters: [{ $ref: "#/components/parameters/PeriodRequired" }]
+      responses:
+        "200": { $ref: "#/components/responses/RoomReadings" }
+  /rooms/{roomId}/meter-readings:
+    parameters: [{ $ref: "#/components/parameters/RoomId" }]
+    post:
+      tags: [MD-05]
+      summary: Tạo chỉ số kỳ (sau tháng bắt đầu thuê) và trả URL tải ảnh đồng hồ; đã có chỉ số chưa xác nhận thì trả 200 và URL tải lại (BR-20)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateMeterReadingRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/CreateMeterReading" }
+        "200": { $ref: "#/components/responses/CreateMeterReading" }
+        "409": { description: "PERIOD_CLOSED, hoặc INVALID_STATE khi kỳ là tháng bắt đầu thuê hoặc trước đó (chỉ số đầu đã ghi trong hợp đồng, chỉ ghi từ tháng sau)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /meter-readings/{readingId}:
+    parameters: [{ name: readingId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [MD-05]
+      summary: Sửa và/hoặc xác nhận chỉ số (BR-21)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UpdateMeterReadingRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/MeterReading" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /properties/{propertyId}/meter-readings:confirm-all:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    post:
+      tags: [MD-05]
+      summary: Xác nhận mọi chỉ số PENDING_CONFIRM của kỳ; chỉ số NEEDS_REVIEW giữ nguyên
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PeriodRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/ConfirmAll" }
+  /properties/{propertyId}/invoices:generate:
+    parameters: [{ $ref: "#/components/parameters/PropertyId" }]
+    post:
+      tags: [MD-05]
+      summary: Lập hóa đơn nháp hàng loạt, trả created và skipped (BR-22)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PeriodRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/GenerateInvoices" }
+        "400": { description: INVALID_PERIOD, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /invoices:
+    get:
+      tags: [MD-05]
+      summary: Danh sách hóa đơn; người thuê chỉ thấy hóa đơn đã gửi của mình
+      parameters:
+        - { $ref: "#/components/parameters/Period" }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/InvoiceStatus" } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200": { $ref: "#/components/responses/InvoicePage" }
+  /invoices/{invoiceId}:
+    parameters: [{ $ref: "#/components/parameters/InvoiceId" }]
+    get:
+      tags: [MD-05]
+      summary: Chi tiết tiền, ảnh đồng hồ (presigned GET 5 phút) và khiếu nại
+      responses:
+        "200": { $ref: "#/components/responses/InvoiceDetail" }
+        "404": { $ref: "#/components/responses/Error" }
+  /invoices/{invoiceId}/send:
+    parameters: [{ $ref: "#/components/parameters/InvoiceId" }]
+    post:
+      tags: [MD-05]
+      summary: Gửi hóa đơn DRAFT → SENT
+      responses:
+        "200": { $ref: "#/components/responses/Invoice" }
+        "409": { $ref: "#/components/responses/Error" }
+  /invoices/{invoiceId}/disputes:
+    parameters: [{ $ref: "#/components/parameters/InvoiceId" }]
+    post:
+      tags: [MD-05]
+      summary: Người thuê khiếu nại chỉ số (lý do ≥ 10 ký tự); hóa đơn chuyển DISPUTED
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CreateDisputeRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/Dispute" }
+        "409": { description: INVALID_STATE (hóa đơn đã thanh toán), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /disputes/{disputeId}:
+    parameters: [{ name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [MD-05]
+      summary: Chủ nhà xử lý khiếu nại chỉ số. CORRECTED (kèm value) tính lại hóa đơn; KEPT cần response
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ResolveDisputeRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Dispute" }
+  /invoices/{invoiceId}/payment-proof/confirm:
+    parameters: [{ $ref: "#/components/parameters/InvoiceId" }]
+    post:
+      tags: [MD-05]
+      summary: Người thuê xác nhận đã tải ảnh chuyển khoản lên; trả chi tiết hóa đơn kèm paymentProofUrl
+      description: "Chỉ người thuê của hóa đơn, hóa đơn phải đang SENT. Gọi sau khi PUT file lên link từ POST /uploads (targetType INVOICE_PAYMENT). Hệ thống kiểm file có trên S3 và ≤ 10 MB, chép sang nơi lưu bền, thay ảnh cũ (nếu có) và ghi paymentProofAt. Ảnh chỉ để chủ nhà đối chiếu: không đổi trạng thái hóa đơn, chủ nhà vẫn tự gọi POST /invoices/{invoiceId}/paid. Gọi lại khi không có yêu cầu tải mới và đã có ảnh thì trả chi tiết hiện tại (200)."
+      responses:
+        "200": { $ref: "#/components/responses/InvoiceDetail" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "PAYMENT_PROOF_NOT_UPLOADED (chưa thấy file trên S3, tải lại rồi xác nhận lại) hoặc INVALID_STATE (hóa đơn không còn SENT, hoặc chưa xin link tải lên)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /invoices/{invoiceId}/paid:
+    parameters: [{ $ref: "#/components/parameters/InvoiceId" }]
+    post:
+      tags: [MD-05]
+      summary: Đánh dấu đã thu tiền SENT → PAID; đang khiếu nại trả INVALID_STATE (BR-24)
+      responses:
+        "200": { $ref: "#/components/responses/Invoice" }
+        "409": { $ref: "#/components/responses/Error" }
+
+  /tenancies/{tenancyId}/inspections/move-in:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-04]
+      summary: Mở biên bản nhận phòng, lưu bản sao khu vực của phòng; đã có thì trả 200 với biên bản đó (MD-04-FE-01, BR-15)
+      description: Chủ nhà hoặc người thuê của hợp đồng. Mỗi hợp đồng chỉ có một biên bản nhận phòng, kể cả khi hai bên bấm cùng lúc.
+      responses:
+        "201": { $ref: "#/components/responses/Inspection" }
+        "200": { $ref: "#/components/responses/Inspection" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE (hợp đồng đã quyết toán), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/inspections/move-out:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-06]
+      summary: Người thuê mở biên bản trả phòng (MD-06-FE-01, BR-25 RULE 1); đã có thì trả lại biên bản đó
+      description: Khu vực chép nguyên bản sao của biên bản nhận phòng. Hợp đồng chuyển sang MOVING_OUT. referenceInspectionId là biên bản nhận phòng để lấy ảnh đối chiếu qua GET /inspections/{id}/photos.
+      responses:
+        "201": { $ref: "#/components/responses/Inspection" }
+        "200": { $ref: "#/components/responses/Inspection" }
+        "403": { description: FORBIDDEN (không phải người thuê), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: NO_MOVE_IN_RECORD (chưa có biên bản nhận phòng đã khóa) hoặc INVALID_STATE (hợp đồng không ACTIVE), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /inspections/{inspectionId}:
+    parameters: [{ $ref: "#/components/parameters/InspectionId" }]
+    get:
+      tags: [MD-04]
+      summary: Xem biên bản; khu vực theo bản sao lúc mở, kèm số ảnh đã gửi mỗi khu vực
+      responses:
+        "200": { $ref: "#/components/responses/Inspection" }
+        "404": { $ref: "#/components/responses/Error" }
+  /inspections/{inspectionId}/photos:
+    parameters: [{ $ref: "#/components/parameters/InspectionId" }]
+    get:
+      tags: [MD-04]
+      summary: Danh sách ảnh của biên bản theo thứ tự gửi, kèm URL xem và thumbnail có hạn 5 phút
+      description: Bỏ ảnh PENDING_UPLOAD. Ảnh đang xử lý (RECEIVED) có viewUrl/thumbnailUrl null. Dùng cho màn hình biên bản và ảnh đối chiếu khi trả phòng (MD-06-FE-01).
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data: { type: array, items: { $ref: "#/components/schemas/InspectionPhotoResponse" } }
+        "404": { $ref: "#/components/responses/Error" }
+  /inspections/{inspectionId}/submit:
+    parameters: [{ $ref: "#/components/parameters/InspectionId" }]
+    post:
+      tags: [MD-06]
+      summary: Người thuê gửi biên bản trả phòng cho chủ nhà duyệt (MD-06-FE-01, BR-25 RULE 4); OPEN → REVIEWING
+      description: Mỗi khu vực phải đủ số ảnh tối thiểu và mọi ảnh READY. Cần chỉ số điện và nước của kỳ finalPeriod mà ảnh đồng hồ đã tải lên (hoặc chỉ số đã có số); chưa cần chủ nhà xác nhận (BR-25 RULE 3). Phát sự kiện MoveOutSubmitted (inspectionId, tenancyId, moveInInspectionId) để báo chủ nhà; không còn AI so ảnh, chủ nhà xem ảnh và tự ghi khoản trừ cọc. Gửi lại khi đang REVIEWING → 200, không phát lại. Sau khi gửi không thêm hoặc xóa ảnh được.
+      responses:
+        "200": { $ref: "#/components/responses/Inspection" }
+        "403": { description: FORBIDDEN (không phải người thuê), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "INCOMPLETE_INSPECTION (message nêu khu vực còn thiếu), FINAL_READING_MISSING (thiếu ảnh đồng hồ tháng cuối; message vd 'Thiếu ảnh đồng hồ: điện, nước (kỳ 2026-11)'), INVALID_STATE (không phải biên bản trả phòng) hoặc RECORD_LOCKED (đã qua bước duyệt)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /inspections/{inspectionId}/opening-readings:
+    parameters: [{ $ref: "#/components/parameters/InspectionId" }]
+    put:
+      tags: [MD-04]
+      summary: Nhập chỉ số điện nước ban đầu trong biên bản nhận phòng (MD-04-FE-04, BR-18 RULE 5)
+      description: Hai bên của hợp đồng nhập khi biên bản chưa khóa; ghi vào tenancy.opening_electricity / opening_water (hóa đơn đầu tiên dùng làm chỉ số cũ). Số mới khác số cũ thì mọi xác nhận bị hủy, biên bản về OPEN và bên đã xác nhận được báo qua sự kiện InspectionReopened. Xác nhận biên bản cần đủ hai chỉ số.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [electricity, water], properties: { electricity: { type: integer, format: int64, minimum: 0 }, water: { type: integer, format: int64, minimum: 0 } } }
+      responses:
+        "200": { $ref: "#/components/responses/Inspection" }
+        "400": { description: VALIDATION_ERROR (thiếu hoặc âm), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { description: FORBIDDEN, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "RECORD_LOCKED (biên bản đã khóa) hoặc INVALID_STATE (không phải biên bản nhận phòng, hợp đồng đã quyết toán, hoặc đã có chỉ số đồng hồ CONFIRMED)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /inspections/{inspectionId}/confirm:
+    parameters: [{ $ref: "#/components/parameters/InspectionId" }]
+    post:
+      tags: [MD-04]
+      summary: Xác nhận biên bản; bên thứ hai xác nhận thì biên bản khóa (MD-04-FE-04, BR-18)
+      description: Mỗi khu vực phải đủ số ảnh tối thiểu và mọi ảnh READY. Bên đầu tiên → AWAITING_CONFIRM; đủ hai bên → LOCKED (đúng một lần).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [agreed], properties: { agreed: { type: boolean, description: Đã tích ô cam kết; phải là true } } }
+      responses:
+        "200": { $ref: "#/components/responses/Inspection" }
+        "400": { description: VALIDATION_ERROR (chưa tích ô cam kết), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "INCOMPLETE_INSPECTION (message nêu khu vực còn thiếu ảnh hoặc chỉ số điện nước ban đầu còn thiếu), RECORD_LOCKED hoặc INVALID_STATE (biên bản trả phòng không xác nhận theo cách này)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /photos/{photoId}:
+    parameters: [{ $ref: "#/components/parameters/PhotoId" }]
+    delete:
+      tags: [MD-04]
+      summary: Xóa ảnh trước khi khóa, chỉ người gửi (MD-04-FE-03, BR-17); trả lại biên bản
+      description: Đang AWAITING_CONFIRM thì xác nhận bị hủy và biên bản về OPEN. Lần bị từ chối được ghi nhật ký PHOTO_DELETE_DENIED.
+      responses:
+        "200": { $ref: "#/components/responses/Inspection" }
+        "403": { description: FORBIDDEN (không phải người gửi ảnh), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: RECORD_LOCKED (biên bản đã khóa), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
+  /inspections/{inspectionId}/findings:
+    parameters: [{ $ref: "#/components/parameters/InspectionId" }]
+    get:
+      tags: [MD-06]
+      summary: Danh sách mục so sánh trả phòng (MD-06-FE-03/04)
+      description: Chủ nhà thấy mọi mục. Người thuê chỉ thấy mục CHARGED/ACCEPTED/DISPUTED/RESOLVED sau khi chủ nhà đã gửi (AWAITING_CONFIRM trở đi), trước đó danh sách rỗng.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { type: array, items: { $ref: "#/components/schemas/FindingResponse" } } } } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [MD-06]
+      summary: Chủ nhà thêm mục tay (BR-27 RULE 3), tạo ở trạng thái CHARGED
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddFindingRequest" }
+      responses:
+        "201": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { $ref: "#/components/schemas/FindingResponse" } } } } } }
+        "400": { description: "VALIDATION_ERROR (thiếu cặp ảnh nhận/trả cùng khu vực, số tiền ≤ 0) hoặc AMOUNT_EXCEEDS_DEPOSIT", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE (chưa REVIEWING) hoặc RECORD_LOCKED (đã gửi người thuê), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /inspections/{inspectionId}/send-to-tenant:
+    parameters: [{ $ref: "#/components/parameters/InspectionId" }]
+    post:
+      tags: [MD-06]
+      summary: Chủ nhà gửi danh sách cho người thuê (BR-27 RULE 4); REVIEWING → AWAITING_CONFIRM, phát FindingsSent
+      description: Gửi lại khi đã AWAITING_CONFIRM → 200, không báo lại. SKIPPED và NOT_ANALYZED không chặn việc gửi.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { $ref: "#/components/schemas/SendFindingsResponse" } } } } } }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "PENDING_FINDINGS (còn SUGGESTED chưa xử lý), INVALID_STATE hoặc RECORD_LOCKED", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /findings/{findingId}/charge:
+    parameters: [{ $ref: "#/components/parameters/FindingId" }]
+    post:
+      tags: [MD-06]
+      summary: Chủ nhà tính tiền một mục (BR-27 RULE 1); đổi ý được tới khi gửi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [amount], properties: { amount: { type: integer, format: int64, minimum: 1, description: VND } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { $ref: "#/components/schemas/FindingResponse" } } } } } }
+        "400": { description: VALIDATION_ERROR hoặc AMOUNT_EXCEEDS_DEPOSIT (tổng các mục vượt tiền cọc), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { description: FORBIDDEN, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE hoặc RECORD_LOCKED, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /findings/{findingId}/dismiss:
+    parameters: [{ $ref: "#/components/parameters/FindingId" }]
+    post:
+      tags: [MD-06]
+      summary: Chủ nhà bỏ qua một mục (BR-27 RULE 2), không cần lý do
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { $ref: "#/components/schemas/FindingResponse" } } } } } }
+        "403": { description: FORBIDDEN, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE hoặc RECORD_LOCKED, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /findings/{findingId}/accept:
+    parameters: [{ $ref: "#/components/parameters/FindingId" }]
+    post:
+      tags: [MD-06]
+      summary: Người thuê đồng ý (BR-28 RULE 1/3); CHARGED → ACCEPTED, hoặc DISPUTED đã được trả lời → RESOLVED
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { $ref: "#/components/schemas/FindingResponse" } } } } } }
+        "403": { description: FORBIDDEN (không phải người thuê), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { description: "NOT_FOUND (mục không thuộc phòng của người thuê, BR-28 EXCEPTION 1)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "409": { description: "INVALID_STATE (chưa gửi, đã đồng ý, khiếu nại chưa được trả lời) hoặc RECORD_LOCKED", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /findings/{findingId}/dispute:
+    parameters: [{ $ref: "#/components/parameters/FindingId" }]
+    post:
+      tags: [MD-06]
+      summary: Người thuê khiếu nại (BR-28 RULE 2); CHARGED → DISPUTED, tạo dispute FINDING, phát FindingDisputed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { reason: { type: string, minLength: 10, maxLength: 1000 } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { $ref: "#/components/schemas/FindingResponse" } } } } } }
+        "400": { description: VALIDATION_ERROR (lý do dưới 10 ký tự), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { description: FORBIDDEN, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE hoặc RECORD_LOCKED, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /findings/{findingId}/respond:
+    parameters: [{ $ref: "#/components/parameters/FindingId" }]
+    post:
+      tags: [MD-06]
+      summary: Chủ nhà trả lời khiếu nại (BR-28 RULE 3), một lần; phát DisputeAnswered
+      description: CORRECTED (amount mới, trong giới hạn cọc) hoặc KEPT (response bắt buộc) → chờ người thuê đồng ý lại để RESOLVED. REMOVED → mục DISMISSED, khiếu nại đóng ngay.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [CORRECTED, KEPT, REMOVED] }
+                amount: { type: integer, format: int64, minimum: 1, description: Bắt buộc khi CORRECTED }
+                response: { type: string, maxLength: 1000, description: Bắt buộc khi KEPT }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { success: { type: boolean }, message: { type: string }, data: { $ref: "#/components/schemas/FindingResponse" } } } } } }
+        "400": { description: VALIDATION_ERROR hoặc AMOUNT_EXCEEDS_DEPOSIT, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE (không có khiếu nại chờ trả lời) hoặc RECORD_LOCKED, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/settlement:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    get:
+      tags: [MD-06]
+      summary: Xem quyết toán (MD-06-FE-05, BR-29); hai bên của hợp đồng
+      description: Chưa quyết toán → status PENDING, số tính tại thời điểm xem và blockers (điều kiện còn thiếu); canSettle = không còn blocker. Đã quyết toán → status SETTLED, số đã chốt. Chỉ xem được sau khi chủ nhà đã gửi danh sách trừ cọc cho người thuê.
+      responses:
+        "200": { $ref: "#/components/responses/Settlement" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE (chưa có biên bản trả phòng hoặc chưa gửi danh sách cho người thuê), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+    post:
+      tags: [MD-06]
+      summary: Chủ nhà quyết toán (MD-06-FE-05, BR-29); phát TenancySettled
+      description: "Kiểm theo thứ tự FINAL_READING_UNCONFIRMED (chỉ số điện nước kỳ finalPeriod chưa CONFIRMED) → FINAL_INVOICE_MISSING (chưa có hóa đơn kỳ finalPeriod) → OPEN_DISPUTES (mục trừ cọc hoặc hóa đơn đang khiếu nại) → PENDING_FINDINGS (người thuê chưa trả lời mục bị tính tiền). Thiếu → 409 với errorCode là điều kiện đầu tiên và details = mọi điều kiện chưa đạt ({code, message}). Đủ → ghi quyết toán: refund = deposit − deductionsTotal (mục ACCEPTED, RESOLVED) − unpaidInvoicesTotal (mọi hóa đơn chưa PAID), có thể âm; biên bản trả phòng và hợp đồng → SETTLED, phòng → VACANT. Đã quyết toán → 200 trả lại quyết toán đó."
+      responses:
+        "201": { $ref: "#/components/responses/Settlement" }
+        "200": { $ref: "#/components/responses/Settlement" }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "FINAL_READING_UNCONFIRMED, FINAL_INVOICE_MISSING, OPEN_DISPUTES, PENDING_FINDINGS (details liệt kê tất cả) hoặc INVALID_STATE", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
+  /tenancies/{tenancyId}/end:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-07]
+      summary: Chủ nhà bắt đầu kết thúc hợp đồng (rời đi hoặc chuyển phòng); hợp đồng ACTIVE → MOVING_OUT
+      description: "kind LEAVE hoặc MOVE. endDate không trước ngày bắt đầu hợp đồng; kỳ cuối finalPeriod = tháng của endDate. MOVE cần targetRoomId là phòng trống (chưa có hợp đồng chưa quyết toán) cùng nhà trọ, khác phòng hiện tại. Gọi lại khi đang MOVING_OUT và chưa chốt thì sửa ngày, hình thức, phòng đích (200). Hợp đồng đã mở biên bản trả phòng thì 409 INVALID_STATE. Chỉ số cuối nhập bằng POST /rooms/{roomId}/meter-readings (period = finalPeriod) và PATCH /meter-readings/{id}."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/EndTenancyRequest" } } } }
+      responses:
+        "201": { $ref: "#/components/responses/EndTenancy" }
+        "200": { $ref: "#/components/responses/EndTenancy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "INVALID_STATE (hợp đồng không ACTIVE, đã có biên bản trả phòng, hoặc đổi sang kỳ khác khi đã có chỉ số cuối được xác nhận), ROOM_OCCUPIED (phòng đích không còn trống) hoặc ALREADY_INVOICED (kỳ cuối hoặc kỳ sau đó đã có hóa đơn)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+    get:
+      tags: [MD-07]
+      summary: Xem trạng thái kết thúc hợp đồng, chỉ số cuối, đơn giá và nợ kỳ trước
+      description: Hợp đồng chưa từng kết thúc → 404 NOT_FOUND. unpaidPrevious là tổng hóa đơn SENT hoặc DISPUTED của hợp đồng (không gồm hóa đơn cuối), hiển thị riêng.
+      responses:
+        "200": { $ref: "#/components/responses/EndTenancy" }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [MD-07]
+      summary: Hủy kết thúc hợp đồng (MOVING_OUT → ACTIVE), chỉ khi chưa chốt; chỉ số cuối chưa xác nhận bị xóa, chỉ số đã xác nhận giữ lại
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/CancelEndTenancyResponse" } } }] } } } }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: INVALID_STATE (không ở bước kết thúc hoặc đã chốt), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/end:finish:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-07]
+      summary: Chốt kết thúc hợp đồng, lập hóa đơn cuối (DRAFT) và hợp đồng → SETTLED
+      description: "Cần cả hai chỉ số cuối CONFIRMED, thiếu → 409 FINAL_READING_MISSING (details = [{field: electricity|water, message}]). Hóa đơn cuối kỳ finalPeriod: tiền phòng = lastRent (không tính theo ngày), điện nước theo chỉ số cuối và chỉ số kỳ trước, phí dịch vụ của nhà trọ; hóa đơn cũ chưa thu không gộp vào, chủ nhà gửi bằng POST /invoices/{id}/send. Kỳ đã có hóa đơn → 409 ALREADY_INVOICED. Phòng → VACANT. MOVE: tạo hợp đồng mới ở phòng đích cho cùng người thuê, trạng thái AWAITING_TENANT, phiên bản 1 chờ người thuê xác nhận bằng POST /tenancies/{id}/versions/1/confirm; startElectricity, startWater (chỉ số ban đầu ở phòng mới) bắt buộc. Tất cả trong một transaction."
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/FinishEndTenancyRequest" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/EndTenancy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { description: FORBIDDEN (không phải chủ nhà), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "FINAL_READING_MISSING, ALREADY_INVOICED, ROOM_OCCUPIED hoặc INVALID_STATE", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
 components:
   securitySchemes:
     cognito:
       type: http
       scheme: bearer
       bearerFormat: JWT
-security:
-  - cognito: []
+      description: ID token của Amazon Cognito
+
+  parameters:
+    PropertyId: { name: propertyId, in: path, required: true, schema: { type: string, format: uuid } }
+    FindingId: { name: findingId, in: path, required: true, schema: { type: string, format: uuid } }
+    RoomId: { name: roomId, in: path, required: true, schema: { type: string, format: uuid } }
+    TenancyId: { name: tenancyId, in: path, required: true, schema: { type: string, format: uuid } }
+    InvoiceId: { name: invoiceId, in: path, required: true, schema: { type: string, format: uuid } }
+    InspectionId: { name: inspectionId, in: path, required: true, schema: { type: string, format: uuid } }
+    PhotoId: { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    VersionNumber: { name: v, in: path, required: true, description: "Số thứ tự phiên bản (1, 2, ...)", schema: { type: integer, minimum: 1 } }
+    InviteToken: { name: token, in: path, required: true, schema: { type: string } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    Cursor: { name: cursor, in: query, description: nextCursor của lần gọi trước, schema: { type: string } }
+    Period: { name: period, in: query, schema: { $ref: "#/components/schemas/Period" } }
+    PeriodRequired: { name: period, in: query, required: true, schema: { $ref: "#/components/schemas/Period" } }
+
+  responses:
+    Error: { description: Lỗi theo định dạng chuẩn, content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+    Me: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/MeResponse" } } }] } } } }
+    InvitePreview: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/InvitePreviewResponse" } } }] } } } }
+    AcceptInvite: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/AcceptInviteResponse" } } }] } } } }
+    TenantHome: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/TenantHomeResponse" } } }] } } } }
+    Property: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/PropertyResponse" } } }] } } } }
+    PropertyPage: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/PropertyResponse" } }, nextCursor: { type: string, nullable: true } } } } }] } } } }
+    Room: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/RoomResponse" } } }] } } } }
+    RoomDetail: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/RoomDetailResponse" } } }] } } } }
+    RoomPage: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/RoomResponse" } }, nextCursor: { type: string, nullable: true } } } } }] } } } }
+    OpeningReadings: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/OpeningReadingsResponse" } } }] } } } }
+    Tenancy: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/TenancyDetailResponse" } } }] } } } }
+    TenancyVersion: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/TenancyVersionResponse" } } }] } } } }
+    Invite: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/InviteResponse" } } }] } } } }
+    UploadUrl: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/UploadUrlResponse" } } }] } } } }
+    MeterReading: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/MeterReadingResponse" } } }] } } } }
+    CreateMeterReading: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { type: object, properties: { reading: { $ref: "#/components/schemas/MeterReadingResponse" }, upload: { $ref: "#/components/schemas/UploadUrlResponse" } } } } }] } } } }
+    RoomReadings: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { type: array, items: { $ref: "#/components/schemas/RoomReadingsResponse" } } } }] } } } }
+    ConfirmAll: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { type: object, properties: { confirmed: { type: integer }, skipped: { type: array, items: { type: string, format: uuid } } } } } }] } } } }
+    GenerateInvoices: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/GenerateInvoicesResponse" } } }] } } } }
+    Invoice: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/InvoiceResponse" } } }] } } } }
+    InvoicePage: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/InvoiceResponse" } }, nextCursor: { type: string, nullable: true } } } } }] } } } }
+    PaymentInfo: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/PaymentInfoResponse" } } }] } } } }
+    InvoiceDetail: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/InvoiceDetailResponse" } } }] } } } }
+    Dispute: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/DisputeResponse" } } }] } } } }
+    Inspection: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/InspectionResponse" } } }] } } } }
+    Settlement: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/SettlementResponse" } } }] } } } }
+    EndTenancy: { description: OK, content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/Envelope" }, { properties: { data: { $ref: "#/components/schemas/EndTenancyResponse" } } }] } } } }
+
+  schemas:
+    Envelope:
+      type: object
+      required: [success, message]
+      properties:
+        success: { type: boolean, example: true }
+        message: { type: string, example: OK }
+    ApiError:
+      type: object
+      required: [success, message, errorCode, traceId]
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string, example: "Biên bản đã khóa, không xóa được ảnh" }
+        errorCode:
+          type: string
+          enum: [VALIDATION_ERROR, INVALID_EMAIL, INVALID_FILE, INVALID_PERIOD, UNAUTHORIZED, FORBIDDEN, INVITE_EMAIL_MISMATCH, NOT_FOUND,
+                 RECORD_LOCKED, INVALID_STATE, VERSION_CONFLICT, ROOM_CODE_EXISTS, ROOM_OCCUPIED, PERIOD_CLOSED, ALREADY_INVOICED, FINAL_READING_MISSING, QR_NOT_UPLOADED, PAYMENT_PROOF_NOT_UPLOADED, INVITE_INVALID, INTERNAL_ERROR]
+        traceId: { type: string }
+        details:
+          type: array
+          nullable: true
+          items: { type: object, properties: { field: { type: string }, message: { type: string } } }
+    Period: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$", example: "2026-11" }
+    Money: { type: integer, format: int64, description: Số nguyên VND, example: 3500000 }
+    Sha256Base64: { type: string, minLength: 44, maxLength: 44, description: SHA-256 của file gốc mã hóa base64 (không phải hex) }
+
+    UserRole: { type: string, enum: [LANDLORD, TENANT, ADMIN] }
+    RoomStatus: { type: string, enum: [VACANT, OCCUPIED] }
+    RoomDisplayStatus: { type: string, enum: [VACANT, AWAITING_CONFIRM, ACTIVE, MOVING_OUT] }
+    TenancyStatus: { type: string, enum: [DRAFT, AWAITING_TENANT, ACTIVE, MOVING_OUT, SETTLED] }
+    TenancyVersionStatus: { type: string, enum: [UPLOADED, TERMS_REVIEWED, AWAITING_CONFIRM, LOCKED, REJECTED] }
+    TenancyVersionType: { type: string, enum: [INITIAL, ADDENDUM, RENEWAL] }
+    AiStatus: { type: string, enum: [PENDING, SUCCEEDED, FAILED] }
+    FileStatus: { type: string, enum: [PENDING_UPLOAD, RECEIVED, READY, SEALED] }
+    MeterKind: { type: string, enum: [ELECTRICITY, WATER] }
+    MeterReadingStatus: { type: string, enum: [PENDING_AI, NEEDS_REVIEW, PENDING_CONFIRM, CONFIRMED] }
+    InvoiceStatus: { type: string, enum: [DRAFT, SENT, PAID, DISPUTED] }
+    DisputeStatus: { type: string, enum: [OPEN, RESOLVED] }
+    DisputeResolution: { type: string, enum: [CORRECTED, KEPT] }
+    UploadTargetType: { type: string, enum: [INSPECTION, TENANCY_VERSION, METER_READING, PROPERTY_QR, INVOICE_PAYMENT, OPENING_ELECTRICITY, OPENING_WATER] }
+
+    MeResponse:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        fullName: { type: string }
+        email: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+    InvitePreviewResponse:
+      type: object
+      properties:
+        propertyName: { type: string }
+        roomCode: { type: string, example: P.204 }
+        emailMasked: { type: string, example: "m*******n@gmail.com" }
+        email: { type: string, format: email, description: "Email được mời, để màn đăng ký người thuê khóa cứng email" }
+        expiresAt: { type: string, format: date-time }
+    AcceptInviteResponse:
+      type: object
+      properties:
+        tenancyId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/TenancyStatus" }
+    TenantHomeResponse:
+      type: object
+      description: Các trường null khi người thuê chưa có hợp đồng
+      properties:
+        tenancyId: { type: string, format: uuid, nullable: true }
+        roomId: { type: string, format: uuid, nullable: true }
+        roomCode: { type: string, nullable: true }
+        propertyName: { type: string, nullable: true }
+        propertyAddress: { type: string, nullable: true }
+        status: { type: string, allOf: [{ $ref: "#/components/schemas/TenancyStatus" }], nullable: true }
+        monthlyRent: { type: integer, format: int64, nullable: true }
+        deposit: { type: integer, format: int64, nullable: true }
+        endDate: { type: string, format: date, nullable: true }
+        todos:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { type: string, enum: [CONFIRM_CONTRACT, CONFIRM_INSPECTION, PAY_INVOICE] }
+              targetId: { type: string, format: uuid }
+              title: { type: string }
+        latestInvoice:
+          type: object
+          nullable: true
+          properties:
+            invoiceId: { type: string, format: uuid }
+            period: { $ref: "#/components/schemas/Period" }
+            status: { $ref: "#/components/schemas/InvoiceStatus" }
+            total: { $ref: "#/components/schemas/Money" }
+
+    CreatePropertyRequest:
+      type: object
+      required: [name, address, electricityRate, waterRate]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        address: { type: string, minLength: 1, maxLength: 255 }
+        electricityRate: { type: integer, format: int64, minimum: 1, description: VND/kWh }
+        waterRate: { type: integer, format: int64, minimum: 1, description: VND/m³ }
+        serviceFee: { type: integer, format: int64, minimum: 0, description: "Phí dịch vụ hàng tháng (VND), mặc định 0" }
+    PropertyResponse:
+      type: object
+      properties:
+        propertyId: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: string }
+        electricityRate: { $ref: "#/components/schemas/Money" }
+        waterRate: { $ref: "#/components/schemas/Money" }
+        serviceFee: { $ref: "#/components/schemas/Money" }
+        paymentDueDay: { type: integer, minimum: 1, maximum: 28, description: "Ngày hạn thanh toán hàng tháng; hóa đơn kỳ M có hạn vào ngày này của tháng M+1" }
+        roomCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+    UpdatePropertyRequest:
+      type: object
+      description: Chỉ gửi trường cần đổi, ít nhất một trường
+      properties:
+        electricityRate: { type: integer, format: int64, minimum: 1, description: VND/kWh }
+        waterRate: { type: integer, format: int64, minimum: 1, description: VND/m³ }
+        serviceFee: { type: integer, format: int64, minimum: 0 }
+        paymentDueDay: { type: integer, minimum: 1, maximum: 28, description: "Ngày hạn thanh toán hàng tháng, áp cho hóa đơn lập sau đó" }
+    UpdatePaymentInfoRequest:
+      type: object
+      required: [bankName, accountNumber, accountHolder]
+      properties:
+        bankName: { type: string, minLength: 1, maxLength: 100 }
+        accountNumber: { type: string, maxLength: 40, description: "Chỉ chữ số và khoảng trắng, 6 đến 20 chữ số; lưu lại chỉ còn chữ số" }
+        accountHolder: { type: string, minLength: 1, maxLength: 100 }
+        transferNoteTemplate: { type: string, maxLength: 100, nullable: true, description: "Chỉ dùng {room} {month} {year} {period}; bỏ trống = \"{room} T{month}\"" }
+    PaymentInfoResponse:
+      type: object
+      properties:
+        bankName: { type: string, nullable: true }
+        accountNumber: { type: string, nullable: true }
+        accountHolder: { type: string, nullable: true }
+        transferNoteTemplate: { type: string, example: "{room} T{month}" }
+        qrUrl: { type: string, nullable: true, description: "Presigned GET 1 giờ, chỉ có khi QR đã RECEIVED" }
+        qrStatus: { type: string, allOf: [{ $ref: "#/components/schemas/FileStatus" }], nullable: true, description: "RECEIVED khi đã có QR, PENDING_UPLOAD khi mới xin link tải lên chưa xác nhận, null khi không có" }
+    PaymentResponse:
+      type: object
+      properties:
+        bankName: { type: string }
+        accountNumber: { type: string }
+        accountHolder: { type: string }
+        transferNote: { type: string, example: "P204 T11", description: Mẫu nội dung đã điền cho hóa đơn này }
+        qrUrl: { type: string, nullable: true, description: Presigned GET 1 giờ }
+    AreaRequest:
+      type: object
+      required: [name, minPhotos]
+      properties:
+        areaId: { type: string, format: uuid, description: Có khi sửa khu vực đã tồn tại }
+        name: { type: string, minLength: 1, maxLength: 50 }
+        minPhotos: { type: integer, minimum: 1, maximum: 6 }
+    AreaResponse:
+      type: object
+      properties:
+        areaId: { type: string, format: uuid }
+        name: { type: string }
+        minPhotos: { type: integer }
+    CreateRoomRequest:
+      type: object
+      required: [code, monthlyRent, areas]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 20, example: P.204 }
+        monthlyRent: { $ref: "#/components/schemas/Money" }
+        areas: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/AreaRequest" } }
+    UpdateRoomRequest:
+      type: object
+      required: [version]
+      properties:
+        monthlyRent: { $ref: "#/components/schemas/Money" }
+        areas: { type: array, nullable: true, description: "null là không đổi khu vực; gửi cả danh sách mới (giữ areaId của khu vực cũ)", items: { $ref: "#/components/schemas/AreaRequest" } }
+        version: { type: integer, format: int64, description: version đọc được lần trước }
+    RoomResponse:
+      type: object
+      properties:
+        roomId: { type: string, format: uuid }
+        propertyId: { type: string, format: uuid }
+        code: { type: string }
+        monthlyRent: { $ref: "#/components/schemas/Money" }
+        status: { $ref: "#/components/schemas/RoomStatus" }
+        displayStatus: { $ref: "#/components/schemas/RoomDisplayStatus" }
+        tenantName: { type: string, nullable: true }
+        areas: { type: array, items: { $ref: "#/components/schemas/AreaResponse" } }
+        version: { type: integer, format: int64 }
+    RoomDetailResponse:
+      type: object
+      properties:
+        roomId: { type: string, format: uuid }
+        propertyId: { type: string, format: uuid }
+        propertyName: { type: string }
+        code: { type: string }
+        monthlyRent: { $ref: "#/components/schemas/Money" }
+        status: { $ref: "#/components/schemas/RoomStatus" }
+        displayStatus: { $ref: "#/components/schemas/RoomDisplayStatus" }
+        areas: { type: array, items: { $ref: "#/components/schemas/AreaResponse" } }
+        version: { type: integer, format: int64 }
+        currentTenancy:
+          type: object
+          nullable: true
+          properties:
+            tenancyId: { type: string, format: uuid }
+            status: { $ref: "#/components/schemas/TenancyStatus" }
+            tenantName: { type: string, nullable: true }
+
+    CreateTenancyVersionRequest:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, enum: [ADDENDUM, RENEWAL] }
+    UpdateTermsRequest:
+      type: object
+      required: [monthlyRent, deposit, startDate, endDate, electricityRate, waterRate]
+      properties:
+        monthlyRent: { $ref: "#/components/schemas/Money" }
+        deposit: { type: integer, format: int64, minimum: 0 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        electricityRate: { type: integer, format: int64, minimum: 1 }
+        waterRate: { type: integer, format: int64, minimum: 1 }
+    CreateInviteRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+    InviteResponse:
+      type: object
+      description: Không trả token; token chỉ có trong email
+      properties:
+        inviteId: { type: string, format: uuid }
+        email: { type: string }
+        expiresAt: { type: string, format: date-time }
+    ConfirmTenancyVersionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [CONFIRM, REJECT] }
+        reason: { type: string, minLength: 10, maxLength: 500, description: Bắt buộc khi REJECT }
+    TermResponse:
+      type: object
+      properties:
+        value: { description: "Giá trị đã lưu, hoặc giá trị AI đọc khi chưa lưu (số hoặc YYYY-MM-DD)" }
+        aiValue: { description: "Giá trị AI đọc (null nếu AI chưa đọc)" }
+        confidence: { type: number, nullable: true }
+        needsReview: { type: boolean, description: "true khi confidence < 0,8 để FE tô vàng" }
+    TenancyFileResponse:
+      type: object
+      properties:
+        fileId: { type: string, format: uuid }
+        fileName: { type: string }
+        contentType: { type: string }
+        size: { type: integer, format: int64 }
+        status: { $ref: "#/components/schemas/FileStatus" }
+        url: { type: string, nullable: true, description: Presigned GET hạn 5 phút }
+    TenancyVersionResponse:
+      type: object
+      properties:
+        versionId: { type: string, format: uuid }
+        number: { type: integer }
+        type: { $ref: "#/components/schemas/TenancyVersionType" }
+        status: { $ref: "#/components/schemas/TenancyVersionStatus" }
+        aiStatus: { $ref: "#/components/schemas/AiStatus" }
+        terms:
+          type: object
+          description: Khóa monthlyRent, deposit, startDate, endDate, electricityRate, waterRate
+          additionalProperties: { $ref: "#/components/schemas/TermResponse" }
+        editedFields: { type: array, items: { type: string } }
+        landlordConfirmedAt: { type: string, format: date-time, nullable: true }
+        tenantConfirmedAt: { type: string, format: date-time, nullable: true }
+        lockedAt: { type: string, format: date-time, nullable: true }
+        rejectReason: { type: string, nullable: true }
+        files: { type: array, items: { $ref: "#/components/schemas/TenancyFileResponse" } }
+    TenancyDetailResponse:
+      type: object
+      properties:
+        tenancyId: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        roomCode: { type: string }
+        propertyName: { type: string }
+        status: { $ref: "#/components/schemas/TenancyStatus" }
+        tenantName: { type: string, nullable: true }
+        versions: { type: array, items: { $ref: "#/components/schemas/TenancyVersionResponse" } }
+        opening: { $ref: "#/components/schemas/OpeningReadingsResponse" }
+    OpeningReadingsResponse:
+      type: object
+      description: "Chỉ số điện nước ban đầu ghi trong hợp đồng. Thuộc tháng bắt đầu thuê (period); chỉ số hằng tháng ghi từ tháng sau. status null nghĩa là chủ nhà chưa nhập."
+      properties:
+        period: { type: string, nullable: true, example: "2026-10", description: "YYYY-MM của ngày bắt đầu trong phiên bản mới nhất có ngày bắt đầu; null khi chưa có" }
+        electricity: { type: integer, format: int64, nullable: true }
+        water: { type: integer, format: int64, nullable: true }
+        electricityPhotoUrl: { type: string, nullable: true, description: Presigned GET 1 giờ }
+        waterPhotoUrl: { type: string, nullable: true, description: Presigned GET 1 giờ }
+        status: { type: string, enum: [PENDING_CONFIRM, CONFIRMED, DISPUTED], nullable: true }
+        disputeKind: { type: string, enum: [ELECTRICITY, WATER], nullable: true }
+        disputeReason: { type: string, nullable: true }
+        respondedAt: { type: string, format: date-time, nullable: true }
+    SetOpeningReadingsRequest:
+      type: object
+      required: [electricity, water]
+      properties:
+        electricity: { type: integer, format: int64, minimum: 0 }
+        water: { type: integer, format: int64, minimum: 0 }
+    RespondOpeningReadingsRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [CONFIRM, REJECT] }
+        kind: { $ref: "#/components/schemas/MeterKind" }
+        reason: { type: string, minLength: 3, maxLength: 1000, description: Bắt buộc khi REJECT (cùng với kind) }
+
+    CreateUploadRequest:
+      type: object
+      required: [targetType, targetId, fileName, contentType, size, sha256]
+      properties:
+        targetType: { $ref: "#/components/schemas/UploadTargetType" }
+        targetId: { type: string, format: uuid, description: "inspectionId, versionId, readingId, propertyId (PROPERTY_QR) hoặc invoiceId (INVOICE_PAYMENT, chỉ người thuê, hóa đơn SENT) hoặc tenancyId (OPENING_ELECTRICITY, OPENING_WATER, chỉ chủ nhà, chỉ số ban đầu chưa được người thuê chấp nhận)" }
+        areaId: { type: string, format: uuid, description: Bắt buộc khi INSPECTION }
+        fileName: { type: string, maxLength: 255 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/heic, image/heif, image/webp, application/pdf], description: "PDF chỉ cho TENANCY_VERSION; PROPERTY_QR và INVOICE_PAYMENT chỉ nhận png, jpeg, webp" }
+        size: { type: integer, format: int64, description: "Ảnh ≤ 25 MB, scan ≤ 20 MB, mã QR ≤ 2 MB, ảnh chuyển khoản ≤ 10 MB" }
+        sha256: { $ref: "#/components/schemas/Sha256Base64" }
+        captureSource: { type: string, enum: [CAMERA, GALLERY], description: "Chỉ cho INSPECTION: chụp trong app hoặc chọn từ thư viện; không gửi = GALLERY. Hai bên thấy nhãn này" }
+    UploadUrlResponse:
+      type: object
+      properties:
+        fileId: { type: string, format: uuid }
+        uploadUrl: { type: string }
+        method: { type: string, example: PUT }
+        headers: { type: object, additionalProperties: { type: string }, description: "Gửi đúng các header này khi PUT, không gửi Authorization" }
+        expiresAt: { type: string, format: date-time }
+
+    CreateMeterReadingRequest:
+      type: object
+      required: [kind, period, fileName, contentType, size, sha256]
+      properties:
+        kind: { $ref: "#/components/schemas/MeterKind" }
+        period: { $ref: "#/components/schemas/Period" }
+        fileName: { type: string }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/heic, image/heif] }
+        size: { type: integer, format: int64 }
+        sha256: { $ref: "#/components/schemas/Sha256Base64" }
+    UpdateMeterReadingRequest:
+      type: object
+      properties:
+        value: { type: integer, format: int64, minimum: 0 }
+        meterReplaced: { type: boolean, description: Cho phép chỉ số nhỏ hơn kỳ trước }
+        note: { type: string, maxLength: 500 }
+        confirm: { type: boolean }
+    PeriodRequest:
+      type: object
+      required: [period]
+      properties:
+        period: { $ref: "#/components/schemas/Period" }
+    MeterReadingResponse:
+      type: object
+      properties:
+        readingId: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/MeterKind" }
+        period: { $ref: "#/components/schemas/Period" }
+        status: { $ref: "#/components/schemas/MeterReadingStatus" }
+        value: { type: integer, format: int64, nullable: true }
+        aiValue: { type: integer, format: int64, nullable: true }
+        aiConfidence: { type: number, nullable: true }
+        previousValue: { type: integer, format: int64, nullable: true }
+        needsReview: { type: boolean }
+        reviewReason: { type: string, nullable: true, description: "LOW_CONFIDENCE, LOWER_THAN_PREVIOUS, UNUSUAL_USAGE, ZERO_VALUE hoặc AI_FAILED" }
+        meterReplaced: { type: boolean }
+        note: { type: string, nullable: true }
+        editedByLandlord: { type: boolean }
+        confirmedAt: { type: string, format: date-time, nullable: true }
+        photoStatus: { type: string, allOf: [{ $ref: "#/components/schemas/FileStatus" }], nullable: true }
+        photoUrl: { type: string, nullable: true }
+    RoomReadingsResponse:
+      type: object
+      properties:
+        roomId: { type: string, format: uuid }
+        roomCode: { type: string }
+        tenancyId: { type: string, format: uuid }
+        tenantName: { type: string, nullable: true, description: "Họ tên người thuê; null khi hợp đồng chưa có người thuê" }
+        electricity: { type: object, allOf: [{ $ref: "#/components/schemas/MeterReadingResponse" }], nullable: true }
+        water: { type: object, allOf: [{ $ref: "#/components/schemas/MeterReadingResponse" }], nullable: true }
+
+    GenerateInvoicesResponse:
+      type: object
+      properties:
+        created:
+          type: array
+          items: { type: object, properties: { invoiceId: { type: string, format: uuid }, roomId: { type: string, format: uuid }, roomCode: { type: string }, total: { $ref: "#/components/schemas/Money" } } }
+        skipped:
+          type: array
+          items:
+            type: object
+            properties:
+              roomId: { type: string, format: uuid }
+              roomCode: { type: string }
+              reason: { type: string, enum: [MISSING_READINGS, MISSING_PREVIOUS_READING, NO_LOCKED_CONTRACT, ALREADY_INVOICED, ENDING_TENANCY] }
+    InvoiceResponse:
+      type: object
+      properties:
+        invoiceId: { type: string, format: uuid }
+        tenancyId: { type: string, format: uuid }
+        roomCode: { type: string }
+        propertyName: { type: string }
+        tenantName: { type: string, nullable: true, description: "Họ tên người thuê; null khi hợp đồng chưa có người thuê" }
+        period: { $ref: "#/components/schemas/Period" }
+        status: { $ref: "#/components/schemas/InvoiceStatus" }
+        total: { $ref: "#/components/schemas/Money" }
+        sentAt: { type: string, format: date-time, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true }
+        dueDate: { type: string, format: date, nullable: true, description: "Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ" }
+        paymentProofAt: { type: string, format: date-time, nullable: true, description: "Lúc người thuê gửi ảnh chuyển khoản; null khi chưa có. Ảnh nằm trong chi tiết hóa đơn" }
+    UtilityLine:
+      type: object
+      properties:
+        readingId: { type: string, format: uuid }
+        previous: { type: integer, format: int64 }
+        current: { type: integer, format: int64 }
+        usage: { type: integer, format: int64 }
+        rate: { $ref: "#/components/schemas/Money" }
+        amount: { $ref: "#/components/schemas/Money" }
+        photoUrl: { type: string, nullable: true }
+    InvoiceDetailResponse:
+      type: object
+      properties:
+        invoiceId: { type: string, format: uuid }
+        tenancyId: { type: string, format: uuid }
+        roomCode: { type: string }
+        propertyName: { type: string }
+        tenantName: { type: string, nullable: true, description: "Họ tên người thuê; null khi hợp đồng chưa có người thuê" }
+        period: { $ref: "#/components/schemas/Period" }
+        status: { $ref: "#/components/schemas/InvoiceStatus" }
+        roomRent: { $ref: "#/components/schemas/Money" }
+        electricity: { $ref: "#/components/schemas/UtilityLine" }
+        water: { $ref: "#/components/schemas/UtilityLine" }
+        serviceFee: { $ref: "#/components/schemas/Money" }
+        total: { $ref: "#/components/schemas/Money" }
+        sentAt: { type: string, format: date-time, nullable: true }
+        paidAt: { type: string, format: date-time, nullable: true }
+        dueDate: { type: string, format: date, nullable: true, description: "Hạn thanh toán chốt lúc lập hóa đơn; null với hóa đơn cũ" }
+        disputes: { type: array, items: { $ref: "#/components/schemas/DisputeResponse" } }
+        payment: { type: object, allOf: [{ $ref: "#/components/schemas/PaymentResponse" }], nullable: true, description: "Thông tin chuyển khoản của nhà trọ; null khi chủ nhà chưa nhập đủ ngân hàng, số tài khoản, chủ tài khoản" }
+        paymentProofUrl: { type: string, nullable: true, description: "Ảnh chuyển khoản người thuê đã gửi (presigned GET 1 giờ); null khi chưa có. Chủ nhà và người thuê đều xem" }
+        paymentProofAt: { type: string, format: date-time, nullable: true, description: "Lúc người thuê xác nhận gửi ảnh chuyển khoản" }
+    CreateDisputeRequest:
+      type: object
+      required: [readingId, reason]
+      properties:
+        readingId: { type: string, format: uuid }
+        reason: { type: string, minLength: 10, maxLength: 1000 }
+    ResolveDisputeRequest:
+      type: object
+      required: [resolution]
+      properties:
+        resolution: { $ref: "#/components/schemas/DisputeResolution" }
+        value: { type: integer, format: int64, description: Bắt buộc khi CORRECTED }
+        response: { type: string, maxLength: 1000, description: Bắt buộc khi KEPT }
+    DisputeResponse:
+      type: object
+      properties:
+        disputeId: { type: string, format: uuid }
+        invoiceId: { type: string, format: uuid }
+        readingId: { type: string, format: uuid }
+        reason: { type: string }
+        status: { $ref: "#/components/schemas/DisputeStatus" }
+        resolution: { type: string, allOf: [{ $ref: "#/components/schemas/DisputeResolution" }], nullable: true }
+        response: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+        resolvedAt: { type: string, format: date-time, nullable: true }
+    InspectionAreaResponse:
+      type: object
+      properties:
+        areaId: { type: string, format: uuid }
+        name: { type: string }
+        minPhotos: { type: integer }
+        sortOrder: { type: integer }
+        photoCount: { type: integer, description: Số ảnh đã gửi cho khu vực này }
+    InspectionPhotoResponse:
+      type: object
+      properties:
+        photoId: { type: string, format: uuid }
+        areaId: { type: string, format: uuid }
+        fileName: { type: string }
+        status: { type: string, enum: [RECEIVED, READY, SEALED] }
+        uploaderRole: { type: string, enum: [LANDLORD, TENANT] }
+        uploadedByMe: { type: boolean }
+        captureSource: { type: string, enum: [CAMERA, GALLERY] }
+        exifTakenAt: { type: string, format: date-time, nullable: true }
+        oldPhotoWarning: { type: boolean, description: Ảnh chụp cách lúc gửi quá ngưỡng (mặc định 3 ngày) }
+        uploadedAt: { type: string, format: date-time }
+        viewUrl: { type: string, format: uri, nullable: true, description: "Presigned GET bản xem trong bucket derived, hạn 5 phút" }
+        thumbnailUrl: { type: string, format: uri, nullable: true, description: "Presigned GET thumbnail 400 px, hạn 5 phút" }
+        canDelete: { type: boolean, description: Người gọi là người gửi và biên bản chưa khóa }
+    FindingResponse:
+      type: object
+      properties:
+        findingId: { type: string, format: uuid }
+        areaId: { type: string, format: uuid }
+        moveInPhotoId: { type: string, format: uuid, nullable: true }
+        moveOutPhotoId: { type: string, format: uuid, nullable: true }
+        status: { type: string, enum: [SUGGESTED, SKIPPED, NOT_ANALYZED, CHARGED, DISMISSED, ACCEPTED, DISPUTED, RESOLVED] }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        boundingBox:
+          type: object
+          nullable: true
+          description: Tỉ lệ 0–1 trên ảnh trả phòng
+          properties: { x: { type: number }, y: { type: number }, width: { type: number }, height: { type: number } }
+        confidence: { type: number, nullable: true }
+        phashDistance: { type: integer, nullable: true }
+        isManual: { type: boolean }
+        usedFallback: { type: boolean }
+        amount: { type: integer, format: int64, nullable: true, description: VND }
+    AddFindingRequest:
+      type: object
+      required: [areaId, title, amount, moveInPhotoId, moveOutPhotoId]
+      properties:
+        areaId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string, maxLength: 500 }
+        amount: { type: integer, format: int64, minimum: 1 }
+        moveInPhotoId: { type: string, format: uuid, description: Ảnh của biên bản nhận phòng cùng khu vực }
+        moveOutPhotoId: { type: string, format: uuid, description: Ảnh của biên bản trả phòng này cùng khu vực }
+    SendFindingsResponse:
+      type: object
+      properties:
+        inspectionId: { type: string, format: uuid }
+        status: { type: string, enum: [AWAITING_CONFIRM] }
+        total: { type: integer, format: int64, description: Tổng tiền các mục CHARGED }
+    InspectionResponse:
+      type: object
+      properties:
+        inspectionId: { type: string, format: uuid }
+        tenancyId: { type: string, format: uuid }
+        type: { type: string, enum: [MOVE_IN, MOVE_OUT] }
+        status: { type: string, enum: [OPEN, AWAITING_CONFIRM, LOCKED, COMPARING, REVIEWING, SETTLED] }
+        landlordConfirmedAt: { type: string, format: date-time, nullable: true }
+        tenantConfirmedAt: { type: string, format: date-time, nullable: true }
+        areas: { type: array, description: Bản sao khu vực lúc mở biên bản (BR-15 R2), items: { $ref: "#/components/schemas/InspectionAreaResponse" } }
+        referenceInspectionId: { type: string, format: uuid, nullable: true, description: Biên bản trả phòng → id biên bản nhận phòng; biên bản nhận phòng → null }
+        openingElectricity: { type: integer, format: int64, nullable: true, description: Chỉ số điện ban đầu (BR-18 RULE 5); chỉ biên bản nhận phòng }
+        openingWater: { type: integer, format: int64, nullable: true, description: Chỉ số nước ban đầu (BR-18 RULE 5); chỉ biên bản nhận phòng }
+        finalPeriod: { type: string, nullable: true, example: "2026-11", description: "Biên bản trả phòng: kỳ (yyyy-MM, giờ Việt Nam lúc mở) của chỉ số tháng cuối và hóa đơn cuối; biên bản nhận phòng → null" }
+    SettlementBlocker:
+      type: object
+      properties:
+        code: { type: string, enum: [FINAL_READING_UNCONFIRMED, FINAL_INVOICE_MISSING, OPEN_DISPUTES, PENDING_FINDINGS] }
+        message: { type: string, example: "Chưa xác nhận chỉ số tháng cuối: nước (kỳ 2026-11)" }
+    SettlementResponse:
+      type: object
+      properties:
+        tenancyId: { type: string, format: uuid }
+        inspectionId: { type: string, format: uuid, description: Biên bản trả phòng }
+        finalPeriod: { type: string, example: "2026-11" }
+        status: { type: string, enum: [PENDING, SETTLED] }
+        deposit: { type: integer, format: int64, description: Tiền cọc của phiên bản hợp đồng khóa mới nhất }
+        deductionsTotal: { type: integer, format: int64, description: Tổng mục ACCEPTED và RESOLVED }
+        unpaidInvoicesTotal: { type: integer, format: int64, description: Tổng mọi hóa đơn chưa PAID (gồm hóa đơn cuối) }
+        refund: { type: integer, format: int64, description: "deposit − deductionsTotal − unpaidInvoicesTotal; âm = người thuê còn nợ" }
+        canSettle: { type: boolean }
+        blockers: { type: array, items: { $ref: "#/components/schemas/SettlementBlocker" } }
+        settlementId: { type: string, format: uuid, nullable: true }
+        settledAt: { type: string, format: date-time, nullable: true }
+        settledBy: { type: string, format: uuid, nullable: true }
+        pdfUrl: { type: string, format: uri, nullable: true, description: "Link tải biên bản thanh lý (5 phút); null tới khi tạo xong" }
+    EndKind: { type: string, enum: [LEAVE, MOVE] }
+    EndTenancyRequest:
+      type: object
+      required: [endDate, kind]
+      properties:
+        endDate: { type: string, format: date, example: "2026-11-25" }
+        kind: { $ref: "#/components/schemas/EndKind" }
+        targetRoomId: { type: string, format: uuid, description: Bắt buộc khi kind = MOVE }
+    FinishEndTenancyRequest:
+      type: object
+      required: [lastRent]
+      properties:
+        lastRent: { type: integer, format: int64, minimum: 0, description: "Tiền phòng kỳ cuối, chủ nhà tự nhập" }
+        startElectricity: { type: integer, format: int64, minimum: 0, description: "Chỉ số điện ban đầu ở phòng mới; bắt buộc khi MOVE" }
+        startWater: { type: integer, format: int64, minimum: 0, description: "Chỉ số nước ban đầu ở phòng mới; bắt buộc khi MOVE" }
+    EndTargetRoom:
+      type: object
+      properties:
+        roomId: { type: string, format: uuid }
+        code: { type: string }
+        monthlyRent: { type: integer, format: int64 }
+    FinalReading:
+      type: object
+      description: Chỉ số cuối của một đồng hồ; mọi trường null khi chưa chụp ảnh
+      properties:
+        readingId: { type: string, format: uuid, nullable: true }
+        previous: { type: integer, format: int64, nullable: true }
+        value: { type: integer, format: int64, nullable: true }
+        status: { type: string, allOf: [{ $ref: "#/components/schemas/MeterReadingStatus" }], nullable: true }
+        photoUrl: { type: string, format: uri, nullable: true }
+        confirmedAt: { type: string, format: date-time, nullable: true }
+        meterReplaced: { type: boolean, description: "Đồng hồ đã thay: chỉ số kỳ trước tính là 0" }
+    EndRates:
+      type: object
+      properties:
+        electricity: { type: integer, format: int64 }
+        water: { type: integer, format: int64 }
+    EndTenancyResponse:
+      type: object
+      properties:
+        tenancyId: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        roomCode: { type: string }
+        tenantName: { type: string, nullable: true }
+        endDate: { type: string, format: date }
+        kind: { $ref: "#/components/schemas/EndKind" }
+        finalPeriod: { type: string, example: "2026-11" }
+        targetRoom: { type: object, allOf: [{ $ref: "#/components/schemas/EndTargetRoom" }], nullable: true }
+        electricity: { $ref: "#/components/schemas/FinalReading" }
+        water: { $ref: "#/components/schemas/FinalReading" }
+        rates: { $ref: "#/components/schemas/EndRates" }
+        unpaidPrevious: { type: integer, format: int64, description: "Tổng hóa đơn SENT hoặc DISPUTED của hợp đồng, không gồm hóa đơn cuối" }
+        deposit: { type: integer, format: int64, description: "Tiền cọc của phiên bản hợp đồng khóa mới nhất (0 nếu không có); chỉ để hiển thị, hệ thống không tự trừ cọc" }
+        lastRent: { type: integer, format: int64, nullable: true }
+        finalInvoiceId: { type: string, format: uuid, nullable: true }
+        endedAt: { type: string, format: date-time, nullable: true }
+        newTenancyId: { type: string, format: uuid, nullable: true, description: "Hợp đồng mới ở phòng đích (MOVE đã chốt)" }
+    CancelEndTenancyResponse:
+      type: object
+      properties:
+        tenancyId: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/TenancyStatus" }
