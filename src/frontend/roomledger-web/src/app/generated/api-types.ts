@@ -749,7 +749,125 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description INVALID_STATE */
+                /** @description INVALID_STATE (hợp đồng đã có người thuê, chưa lưu điều khoản, hoặc chưa nhập chỉ số điện nước ban đầu kèm đủ hai ảnh) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenancies/{tenancyId}/opening-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenancyId: components["parameters"]["TenancyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chủ nhà nhập chỉ số điện nước ban đầu của hợp đồng kèm ảnh hai đồng hồ
+         * @description Chỉ số thuộc tháng bắt đầu thuê (opening.period). Ảnh tải trước bằng POST /uploads (OPENING_ELECTRICITY, OPENING_WATER, targetId là tenancyId) rồi PUT lên link; mỗi đồng hồ phải có ảnh (mới tải hoặc đã lưu lần trước). Hệ thống chép ảnh sang nơi lưu bền. Lưu xong trạng thái là PENDING_CONFIRM và khiếu nại cũ bị xóa. Phải lưu trước khi mời người thuê.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenancyId: components["parameters"]["TenancyId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetOpeningReadingsRequest"];
+                };
+            };
+            responses: {
+                200: components["responses"]["OpeningReadings"];
+                /** @description VALIDATION_ERROR (thiếu hoặc âm) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description INVALID_STATE (thiếu ảnh một đồng hồ, người thuê đã chấp nhận, hợp đồng đã quyết toán, hoặc đã có chỉ số tháng được xác nhận) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenancies/{tenancyId}/opening-readings/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenancyId: components["parameters"]["TenancyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Người thuê chấp nhận hoặc khiếu nại một trong hai chỉ số điện nước ban đầu
+         * @description Chỉ khi opening.status là PENDING_CONFIRM. CONFIRM → CONFIRMED (chủ nhà không sửa được nữa). REJECT cần kind (ELECTRICITY hoặc WATER) và reason 3 đến 1000 ký tự → DISPUTED; chủ nhà sửa và lưu lại thì quay về PENDING_CONFIRM. Khiếu nại phát sự kiện OpeningReadingsDisputed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenancyId: components["parameters"]["TenancyId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RespondOpeningReadingsRequest"];
+                };
+            };
+            responses: {
+                200: components["responses"]["OpeningReadings"];
+                /** @description VALIDATION_ERROR (thiếu decision, hoặc REJECT thiếu kind hoặc reason) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                /** @description INVALID_STATE (không ở trạng thái chờ xác nhận) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -919,7 +1037,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tạo chỉ số kỳ và trả URL tải ảnh đồng hồ; đã có chỉ số chưa xác nhận thì trả 200 và URL tải lại (BR-20) */
+        /** Tạo chỉ số kỳ (sau tháng bắt đầu thuê) và trả URL tải ảnh đồng hồ; đã có chỉ số chưa xác nhận thì trả 200 và URL tải lại (BR-20) */
         post: {
             parameters: {
                 query?: never;
@@ -937,7 +1055,7 @@ export interface paths {
             responses: {
                 200: components["responses"]["CreateMeterReading"];
                 201: components["responses"]["CreateMeterReading"];
-                /** @description PERIOD_CLOSED */
+                /** @description PERIOD_CLOSED, hoặc INVALID_STATE khi kỳ là tháng bắt đầu thuê hoặc trước đó (chỉ số đầu đã ghi trong hợp đồng, chỉ ghi từ tháng sau) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2642,7 +2760,7 @@ export interface components {
         /** @enum {string} */
         DisputeResolution: "CORRECTED" | "KEPT";
         /** @enum {string} */
-        UploadTargetType: "INSPECTION" | "TENANCY_VERSION" | "METER_READING" | "PROPERTY_QR" | "INVOICE_PAYMENT";
+        UploadTargetType: "INSPECTION" | "TENANCY_VERSION" | "METER_READING" | "PROPERTY_QR" | "INVOICE_PAYMENT" | "OPENING_ELECTRICITY" | "OPENING_WATER";
         MeResponse: {
             /** Format: uuid */
             userId?: string;
@@ -2932,12 +3050,49 @@ export interface components {
             status?: components["schemas"]["TenancyStatus"];
             tenantName?: string | null;
             versions?: components["schemas"]["TenancyVersionResponse"][];
+            opening?: components["schemas"]["OpeningReadingsResponse"];
+        };
+        /** @description Chỉ số điện nước ban đầu ghi trong hợp đồng. Thuộc tháng bắt đầu thuê (period); chỉ số hằng tháng ghi từ tháng sau. status null nghĩa là chủ nhà chưa nhập. */
+        OpeningReadingsResponse: {
+            /**
+             * @description YYYY-MM của ngày bắt đầu trong phiên bản mới nhất có ngày bắt đầu; null khi chưa có
+             * @example 2026-10
+             */
+            period?: string | null;
+            /** Format: int64 */
+            electricity?: number | null;
+            /** Format: int64 */
+            water?: number | null;
+            /** @description Presigned GET 1 giờ */
+            electricityPhotoUrl?: string | null;
+            /** @description Presigned GET 1 giờ */
+            waterPhotoUrl?: string | null;
+            /** @enum {string|null} */
+            status?: "PENDING_CONFIRM" | "CONFIRMED" | "DISPUTED" | null;
+            /** @enum {string|null} */
+            disputeKind?: "ELECTRICITY" | "WATER" | null;
+            disputeReason?: string | null;
+            /** Format: date-time */
+            respondedAt?: string | null;
+        };
+        SetOpeningReadingsRequest: {
+            /** Format: int64 */
+            electricity: number;
+            /** Format: int64 */
+            water: number;
+        };
+        RespondOpeningReadingsRequest: {
+            /** @enum {string} */
+            decision: "CONFIRM" | "REJECT";
+            kind?: components["schemas"]["MeterKind"];
+            /** @description Bắt buộc khi REJECT (cùng với kind) */
+            reason?: string;
         };
         CreateUploadRequest: {
             targetType: components["schemas"]["UploadTargetType"];
             /**
              * Format: uuid
-             * @description inspectionId, versionId, readingId, propertyId (PROPERTY_QR) hoặc invoiceId (INVOICE_PAYMENT, chỉ người thuê, hóa đơn SENT)
+             * @description inspectionId, versionId, readingId, propertyId (PROPERTY_QR) hoặc invoiceId (INVOICE_PAYMENT, chỉ người thuê, hóa đơn SENT) hoặc tenancyId (OPENING_ELECTRICITY, OPENING_WATER, chỉ chủ nhà, chỉ số ban đầu chưa được người thuê chấp nhận)
              */
             targetId: string;
             /**
@@ -3563,6 +3718,17 @@ export interface components {
                         items?: components["schemas"]["RoomResponse"][];
                         nextCursor?: string | null;
                     };
+                };
+            };
+        };
+        /** @description OK */
+        OpeningReadings: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Envelope"] & {
+                    data?: components["schemas"]["OpeningReadingsResponse"];
                 };
             };
         };
