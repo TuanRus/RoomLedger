@@ -234,6 +234,45 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { description: "INVALID_STATE (thiếu ảnh một đồng hồ, người thuê đã chấp nhận, hợp đồng đã quyết toán, hoặc đã có chỉ số tháng được xác nhận)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+  /tenancies/{tenancyId}/opening-readings/ai-read:
+    parameters: [{ $ref: "#/components/parameters/TenancyId" }]
+    post:
+      tags: [MD-03]
+      summary: AI đọc ảnh đồng hồ chỉ số ban đầu vừa tải lên để điền sẵn số
+      description: "Chủ nhà tải ảnh bằng POST /uploads (OPENING_ELECTRICITY hoặc OPENING_WATER) rồi gọi endpoint này với kind tương ứng. AI đọc ảnh đang chờ (chưa lưu) bằng cùng prompt với chỉ số hằng tháng. Không đổi chỉ số đã lưu: chủ nhà xem lại, sửa nếu cần và lưu bằng PUT opening-readings. Trên AWS ảnh được đọc bởi state machine đọc đồng hồ (S3 → EventBridge → Step Functions), nên lúc đầu trả pending=true; FE gọi lại sau vài giây cho tới khi có kết quả. available=false khi AI chưa bật; readable=false khi không đọc được, nhập tay."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { $ref: "#/components/schemas/MeterKind" }
+      responses:
+        "200":
+          description: Kết quả AI đọc ảnh
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  message: { type: string }
+                  data:
+                    type: object
+                    required: [available, readable]
+                    properties:
+                      available: { type: boolean }
+                      readable: { type: boolean }
+                      value: { type: integer, format: int64, nullable: true }
+                      confidence: { type: number, nullable: true }
+                      note: { type: string, nullable: true }
+                      pending: { type: boolean, description: "true khi AI đang đọc ảnh, gọi lại sau vài giây" }
+        "400": { description: VALIDATION_ERROR (thiếu kind), content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "INVALID_STATE (chưa có ảnh mới tải lên, người thuê đã chấp nhận, hoặc hợp đồng đã quyết toán)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
   /tenancies/{tenancyId}/opening-readings/respond:
     parameters: [{ $ref: "#/components/parameters/TenancyId" }]
     post:
