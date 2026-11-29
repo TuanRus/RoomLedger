@@ -23,6 +23,7 @@ public class OpeningReadingsTests(ApiFactory factory) : IClassFixture<ApiFactory
     private async Task<Seed> SeedAsync()
     {
         var s = await new Scenario(factory).WithActiveTenancyAsync();
+        await s.ClearOpeningAsync();   // mời người thuê đã bắt buộc có chỉ số ban đầu; test này cần hợp đồng chưa có chỉ số
         var opened = await (await s.TenantClient.PostAsync($"/api/v1/tenancies/{s.TenancyId}/inspections/move-in", null)).DataAsync();
         return new Seed(s, opened.GetProperty("inspectionId").GetGuid());
     }
@@ -56,7 +57,8 @@ public class OpeningReadingsTests(ApiFactory factory) : IClassFixture<ApiFactory
         var view = await (await seed.S.TenantClient.GetAsync($"/api/v1/inspections/{seed.InspectionId}")).DataAsync();
         Assert.Equal(1234, view.GetProperty("openingElectricity").GetInt64());
         Assert.Equal(56, view.GetProperty("openingWater").GetInt64());
-        Assert.Equal(1, await factory.WithDbAsync(db =>
+        // Một lần lúc chủ nhà nhập chỉ số để mời người thuê, một lần qua biên bản
+        Assert.Equal(2, await factory.WithDbAsync(db =>
             db.AuditEvents.CountAsync(a => a.TargetId == seed.S.TenancyId && a.EventType == "OPENING_READINGS_SET")));
     }
 

@@ -1,8 +1,10 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RoomLedger.Api.Tests.Infrastructure;
+using RoomLedger.Core.Domain.Enums;
 
 namespace RoomLedger.Api.Tests;
 
@@ -41,6 +43,16 @@ public class LocalDevFactory : ApiFactory
  */
 public class LocalDevTests(LocalDevFactory factory) : IClassFixture<LocalDevFactory>
 {
+    /** Chỉ số điện nước ban đầu kèm ảnh (ghi thẳng vào database) để mời người thuê được. */
+    private Task<int> SeedOpeningAsync(Guid tenancyId) => factory.WithDbAsync(db => db.Tenancies.IgnoreQueryFilters()
+        .Where(t => t.Id == tenancyId)
+        .ExecuteUpdateAsync(s => s
+            .SetProperty(t => t.OpeningElectricity, 120L)
+            .SetProperty(t => t.OpeningWater, 15L)
+            .SetProperty(t => t.OpeningElectricityPhotoKey, "qr/opening/test/e.jpg")
+            .SetProperty(t => t.OpeningWaterPhotoKey, "qr/opening/test/w.jpg")
+            .SetProperty(t => t.OpeningStatus, OpeningReadingsStatus.PendingConfirm)));
+
     [Fact]
     public async Task MainFlow_WorksWithDevHeader()
     {
@@ -58,6 +70,7 @@ public class LocalDevTests(LocalDevFactory factory) : IClassFixture<LocalDevFact
         var t = await landlord.PostAsync($"/api/v1/rooms/{roomId}/tenancies", null);
         var tenancyId = (await t.DataAsync()).GetProperty("tenancyId").GetGuid();
         Assert.Equal(HttpStatusCode.OK, (await landlord.PatchJsonAsync($"/api/v1/tenancies/{tenancyId}/versions/1/terms", Scenario.ValidTerms)).StatusCode);
+        await SeedOpeningAsync(tenancyId);
         Assert.Equal(HttpStatusCode.Created, (await landlord.PostJsonAsync($"/api/v1/tenancies/{tenancyId}/invites", new { email = tenantUser.Email })).StatusCode);
 
         // Token lời mời lấy từ EventBridge trong bộ nhớ, thay cho email
@@ -114,6 +127,7 @@ public class LocalDevTests(LocalDevFactory factory) : IClassFixture<LocalDevFact
         var roomId = r.GetProperty("roomId").GetGuid();
         var tenancyId = (await (await landlord.PostAsync($"/api/v1/rooms/{roomId}/tenancies", null)).DataAsync()).GetProperty("tenancyId").GetGuid();
         await landlord.PatchJsonAsync($"/api/v1/tenancies/{tenancyId}/versions/1/terms", Scenario.ValidTerms);
+        await SeedOpeningAsync(tenancyId);
         await landlord.PostJsonAsync($"/api/v1/tenancies/{tenancyId}/invites", new { email = tenantUser.Email });
         var token = (await (await landlord.GetAsync($"/api/v1/local-dev/invites/latest?email={tenantUser.Email}")).DataAsync()).GetProperty("token").GetString();
         await tenant.PostAsync($"/api/v1/invites/{token}/accept", null);

@@ -55,7 +55,7 @@ public class EndTenancyTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var url = $"/api/v1/tenancies/{s.TenancyId}/end";
 
         Assert.Equal(HttpStatusCode.BadRequest, (await s.LandlordClient.PostJsonAsync(url, new { kind = "LEAVE" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await s.LandlordClient.PostJsonAsync(url, new { endDate = "2026-10-31", kind = "LEAVE" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.LandlordClient.PostJsonAsync(url, new { endDate = "2026-07-31", kind = "LEAVE" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await s.LandlordClient.PostJsonAsync(url, new { endDate = EndDate, kind = "MOVE" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await s.LandlordClient.PostJsonAsync(url, new { endDate = EndDate, kind = "MOVE", targetRoomId = s.RoomId })).StatusCode);
@@ -183,7 +183,7 @@ public class EndTenancyTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         // Kỳ trước kỳ cuối vẫn lập bình thường
         var earlier = await (await s.LandlordClient.PostJsonAsync($"/api/v1/properties/{s.PropertyId}/invoices:generate", new { period = "2026-10" })).DataAsync();
-        Assert.NotEqual("ENDING_TENANCY", earlier.GetProperty("skipped")[0].GetProperty("reason").GetString());
+        Assert.DoesNotContain(earlier.GetProperty("skipped").EnumerateArray(), x => x.GetProperty("reason").GetString() == "ENDING_TENANCY");
     }
 
     [Fact]
