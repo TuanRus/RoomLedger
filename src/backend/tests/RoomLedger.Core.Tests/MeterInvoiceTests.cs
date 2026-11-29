@@ -21,6 +21,8 @@ public class MeterInvoiceTests
     [InlineData(1000L, 0.95, 1100L, MeterReadingStatus.NeedsReview, MeterReadingService.ReasonLowerThanPrevious)]
     [InlineData(1500L, 0.95, 1100L, MeterReadingStatus.NeedsReview, MeterReadingService.ReasonUnusualUsage)]
     [InlineData(null, null, 1100L, MeterReadingStatus.NeedsReview, MeterReadingService.ReasonAiFailed)]
+    [InlineData(0L, 0.95, null, MeterReadingStatus.NeedsReview, MeterReadingService.ReasonZeroValue)]
+    [InlineData(0L, 0.99, 0L, MeterReadingStatus.NeedsReview, MeterReadingService.ReasonZeroValue)]
     public void Assess_FlagsReadingsThatNeedReview(long? value, double? confidence, long? previous, MeterReadingStatus status, string? reason)
     {
         var result = MeterReadingService.Assess(value, (decimal?)confidence, previous, [100, 110, 90]);

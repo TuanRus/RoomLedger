@@ -20,6 +20,30 @@ public class MeterAiResultTests
     }
 
     [Fact]
+    public void Parse_DigitsMatchingValue_KeepsConfidence()
+    {
+        var r = MeterAiResult.Parse("""{"readable":true,"digits":"00028","value":28,"confidence":0.95,"note":""}""");
+        Assert.Equal(new MeterAiResult(true, 28, 0.95m, ""), r);
+    }
+
+    [Theory]
+    [InlineData("00028", 2281L, 28L)]
+    [InlineData("00016", 116L, 16L)]
+    [InlineData("00024", 224L, 24L)]
+    public void Parse_DigitsDisagreeWithValue_TrustsDigitsAndLowersConfidence(string digits, long value, long expected)
+    {
+        var r = MeterAiResult.Parse($$"""{"readable":true,"digits":"{{digits}}","value":{{value}},"confidence":0.95,"note":""}""");
+        Assert.Equal(new MeterAiResult(true, expected, MeterAiResult.DigitsMismatchConfidence, ""), r);
+    }
+
+    [Fact]
+    public void Parse_NotReadable_IgnoresDigits()
+    {
+        var r = MeterAiResult.Parse("""{"readable":false,"digits":"00028","value":null,"confidence":0.3,"note":"Mờ"}""");
+        Assert.Equal(new MeterAiResult(false, null, 0.3m, "Mờ"), r);
+    }
+
+    [Fact]
     public void Parse_JsonInsideMarkdownFenceAndChatter_IsStillRead()
     {
         var r = MeterAiResult.Parse("Đây là kết quả:\n```json\n{\"readable\":true,\"value\":7,\"confidence\":0.9,\"note\":\"\"}\n```");

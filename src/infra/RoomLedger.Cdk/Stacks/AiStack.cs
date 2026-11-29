@@ -56,12 +56,12 @@ public sealed class AiStackProps : StackProps
  *
  * Đọc đồng hồ: ảnh tải lên bucket incoming → EventBridge → state machine (Step Functions Standard):
  * meter-prepare (VPC: ảnh có phải ảnh đồng hồ đang chờ AI) → read-document (NGOÀI VPC: thu nhỏ ảnh, gọi Bedrock
- * Claude Haiku 4.5 qua inference profile au.*, thử lại 2 lần) → meter-persist (VPC: ghi RDS theo BR-20, báo chủ nhà khi
+ * Claude Haiku 5.5 qua inference profile au.*, thử lại 2 lần) → meter-persist (VPC: ghi RDS theo BR-20, báo chủ nhà khi
  * cần kiểm tra). Bedrock lỗi sau khi thử lại cũng đi tới meter-persist với lỗi, chỉ số thành NEEDS_REVIEW để chủ nhà nhập tay.
  * Id mô hình và prompt ở Parameter Store (Standard, miễn phí): /roomledger/{stage}/ai/model-id, /ai/prompt/{tác vụ};
  * sửa giá trị trong console có hiệu lực sau tối đa 5 phút, không cần deploy (deploy lại nạp lại từ file prompt).
  * Lambda read-document không vào VPC (không có endpoint Bedrock, và không chạm RDS), chỉ có quyền đọc ảnh incoming,
- * đọc 3 tham số trên và InvokeModel đúng profile Haiku 4.5.
+ * đọc 3 tham số trên và InvokeModel đúng profile Haiku 5.5.
  *
  * Thông báo: sự kiện nghiệp vụ trong bucket outbox (rule theo tiền tố events/{source}/{loại}/) → Lambda notify
  * (ngoài VPC) → SES. Lỗi gửi thử lại 2 lần rồi vào SQS DLQ, có báo động. SES mới ở chế độ sandbox: chỉ gửi được tới
@@ -74,11 +74,11 @@ public sealed class AiStackProps : StackProps
  */
 public sealed class AiStack : Stack
 {
-    /** Inference profile vùng Úc của Claude Haiku 4.5 (cross-region trong ap-southeast-2/4, dữ liệu ở lại nước Úc). */
-    public const string DefaultModelId = "au.anthropic.claude-haiku-4-5-20251001-v1:0";
-    /** Policy Bedrock cho mọi bản Haiku 4.5 của profile au.*; đổi sang họ mô hình khác thì sửa tiền tố này. */
-    public const string BedrockProfilePrefix = "au.anthropic.claude-haiku-4-5-";
-    public const string FoundationModelPrefix = "anthropic.claude-haiku-4-5-";
+    /** Inference profile vùng Úc của Claude Haiku 5.5 (cross-region trong ap-southeast-2/4, dữ liệu ở lại nước Úc). */
+    public const string DefaultModelId = "au.anthropic.claude-haiku-5-5";
+    /** Policy Bedrock cho mọi bản Haiku 5.5 của profile au.*; đổi sang họ mô hình khác thì sửa tiền tố này. */
+    public const string BedrockProfilePrefix = "au.anthropic.claude-haiku-5-5";
+    public const string FoundationModelPrefix = "anthropic.claude-haiku-5-5";
 
     public static string ParameterPrefix(string stage) => $"/{Naming.Project}/{stage}";
 

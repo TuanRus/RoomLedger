@@ -33,7 +33,7 @@ public class BedrockAiClientTests
         }, out var fake);
         var config = new MapConfig(new()
         {
-            ["ai/model-id"] = " au.anthropic.claude-haiku-4-5-20251001-v1:0 \n",
+            ["ai/model-id"] = " au.anthropic.claude-haiku-5-5 \n",
             ["ai/prompt/readWaterMeter"] = "PROMPT-NUOC",
         });
         var client = new BedrockAiClient(bedrock, config, task => $"SCHEMA-{task}");
@@ -42,14 +42,14 @@ public class BedrockAiClientTests
 
         Assert.Equal("{\"readable\":true}", text);
         var request = Assert.IsType<ConverseRequest>(Assert.Single(fake.Calls).Request);
-        Assert.Equal("au.anthropic.claude-haiku-4-5-20251001-v1:0", request.ModelId);
+        Assert.Equal("au.anthropic.claude-haiku-5-5", request.ModelId);
         var system = Assert.Single(request.System).Text;
         Assert.StartsWith("PROMPT-NUOC", system);
         Assert.Contains("SCHEMA-readWaterMeter", system);
         var content = Assert.Single(request.Messages).Content;
         Assert.Equal(ImageFormat.Jpeg, content[0].Image.Format);
         Assert.Equal(new byte[] { 1, 2, 3 }, ((MemoryStream)content[0].Image.Source.Bytes).ToArray());
-        Assert.Equal(0f, request.InferenceConfig.Temperature);
+        Assert.Equal("disabled", request.AdditionalModelRequestFields.AsDictionary()["thinking"].AsDictionary()["type"].AsString());
         Assert.Equal(BedrockAiClient.MaxOutputTokens, request.InferenceConfig.MaxTokens);
     }
 

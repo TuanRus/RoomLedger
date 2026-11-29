@@ -1074,7 +1074,7 @@ components:
         aiConfidence: { type: number, nullable: true }
         previousValue: { type: integer, format: int64, nullable: true }
         needsReview: { type: boolean }
-        reviewReason: { type: string, nullable: true, description: "LOW_CONFIDENCE, LOWER_THAN_PREVIOUS, UNUSUAL_USAGE hoặc AI_FAILED" }
+        reviewReason: { type: string, nullable: true, description: "LOW_CONFIDENCE, LOWER_THAN_PREVIOUS, UNUSUAL_USAGE, ZERO_VALUE hoặc AI_FAILED" }
         meterReplaced: { type: boolean }
         note: { type: string, nullable: true }
         editedByLandlord: { type: boolean }
