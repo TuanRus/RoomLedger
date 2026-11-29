@@ -174,6 +174,8 @@
                           @if (openingPhoto('ELECTRICITY'); as src) { <a [href]="src" target="_blank" rel="noopener" aria-label="Mở ảnh đồng hồ điện trong thẻ mới"><img [src]="src" width="120" height="90" alt="Ảnh đồng hồ điện"></a> }
                           <label class="btn sec sm">{{ openingPhoto('ELECTRICITY') ? 'Đổi ảnh đồng hồ điện' : 'Chụp ảnh đồng hồ điện' }}<input type="file" class="sr" accept="image/jpeg,image/png,image/heic,image/heif" [disabled]="store.savingOpening()" (change)="onPickOpening('ELECTRICITY', $event)"></label>
                         </div>
+                        @if (openingAiBusy().electricity) { <span class="help" aria-live="polite">AI đang đọc ảnh đồng hồ điện…</span> }
+                        @else if (openingAiNote().electricity; as n) { <span class="help" aria-live="polite">{{ n }}</span> }
                       </div>
                       <div class="field">
                         <label for="o-w">Chỉ số nước (m³)</label>
@@ -184,10 +186,12 @@
                           @if (openingPhoto('WATER'); as src) { <a [href]="src" target="_blank" rel="noopener" aria-label="Mở ảnh đồng hồ nước trong thẻ mới"><img [src]="src" width="120" height="90" alt="Ảnh đồng hồ nước"></a> }
                           <label class="btn sec sm">{{ openingPhoto('WATER') ? 'Đổi ảnh đồng hồ nước' : 'Chụp ảnh đồng hồ nước' }}<input type="file" class="sr" accept="image/jpeg,image/png,image/heic,image/heif" [disabled]="store.savingOpening()" (change)="onPickOpening('WATER', $event)"></label>
                         </div>
+                        @if (openingAiBusy().water) { <span class="help" aria-live="polite">AI đang đọc ảnh đồng hồ nước…</span> }
+                        @else if (openingAiNote().water; as n) { <span class="help" aria-live="polite">{{ n }}</span> }
                       </div>
                     </div>
                     @if (openingError()) { <p class="err-line" role="alert"><app-icon name="i-alert" />{{ openingError() }}</p> }
-                    <button type="button" class="btn" [disabled]="store.savingOpening()" (click)="saveOpening()"><app-icon name="i-check" />{{ store.savingOpening() ? 'Đang lưu…' : 'Lưu chỉ số ban đầu' }}</button>
+                    <button type="button" class="btn" [disabled]="store.savingOpening() || openingAiBusy().electricity || openingAiBusy().water" (click)="saveOpening()"><app-icon name="i-check" />{{ store.savingOpening() ? 'Đang lưu…' : 'Lưu chỉ số ban đầu' }}</button>
                   } @else {
                     <dl class="kv terms-kv">
                       <dt>Điện</dt><dd>{{ o.electricity }} kWh @if (o.electricityPhotoUrl) { · <a [href]="o.electricityPhotoUrl" target="_blank" rel="noopener">Xem ảnh</a> }</dd>
